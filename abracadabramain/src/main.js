@@ -76,6 +76,10 @@
     scrim.classList.remove('open');
     scrim.setAttribute('aria-hidden', 'true');
     if (!document.querySelector('.scrim.open')) document.body.classList.remove('modal-open');
+    const deepLink = window.location.hash.slice(1);
+    if (['readerScrim', 'authScrim'].includes(scrim.id) && (panels[deepLink] || deepLink === 'signin')) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
     if (restoreFocus && returnFocus?.isConnected) setTimeout(() => returnFocus.focus(), 0);
   }
 
@@ -547,8 +551,17 @@
 
   function signatureCodes() {
     const pageUrl = window.location.href.split('#')[0].split('?')[0];
-    const bannerUrl = new URL('signature.png', pageUrl).href;
-    $('bbcodeBox').textContent = `[url=${pageUrl}][img]${bannerUrl}[/img][/url]`;
+    const imageUrl = name => new URL(name, pageUrl).href;
+    const sections = [
+      ['atlas', 'signature-atlas.png'],
+      ['chronicles', 'signature-chronicles.png'],
+      ['chest', 'signature-chest.png'],
+      ['signin', 'signature-signin.png']
+    ];
+    const linkedSections = sections.map(([anchor, image]) =>
+      `[url=${pageUrl}#${anchor}][img]${imageUrl(image)}[/img][/url]`
+    ).join('');
+    $('bbcodeBox').textContent = `[img]${imageUrl('signature-header.png')}[/img]\n${linkedSections}`;
     $('iframeBox').textContent = `<iframe src="${pageUrl}" title="Abracadabra field codex" width="480" height="300" style="max-width:100%;border:0" loading="lazy"></iframe>`;
   }
 
@@ -589,7 +602,15 @@
       }, 0);
     });
   }
+  function openDeepLink() {
+    const requested = window.location.hash.slice(1).toLowerCase();
+    if (panels[requested]) openPanel(requested);
+    if (requested === 'signin') openAuth('in');
+  }
+
+  window.addEventListener('hashchange', openDeepLink);
   renderAccount();
   refreshSession();
   loadChronicles();
+  openDeepLink();
 })();
