@@ -66,8 +66,10 @@ svg{display:block}
 .gate-note{display:block;margin-top:5px;font:12px/1.25 var(--code);letter-spacing:.025em;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gate-arrow{width:18px;height:18px;color:var(--warm);transition:transform .18s}
 .gate:hover .gate-arrow{transform:translate(2px,-2px)}
-.codex-foot{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:9px;border-top:1px solid oklch(0.69 0.085 82 / .12)}
-.edition{font:12px/1.3 var(--code);letter-spacing:.08em;color:var(--text-dim)}
+.codex-foot{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid oklch(0.69 0.085 82 / .12)}
+.edition{margin:0;text-align:left;font:italic 15px/1.35 var(--hand);letter-spacing:.01em;color:var(--text-muted)}
+.footer-links{display:flex;flex-direction:column;align-items:flex-end;gap:0}
+.footer-links .text-button{min-height:32px;padding:4px 0;white-space:nowrap}
 .text-button{min-height:44px;padding:8px 4px;border:0;background:transparent;color:var(--text-muted);font:12px/1.3 var(--display);letter-spacing:.08em;text-decoration:underline;text-decoration-color:oklch(0.69 0.085 82 / .35);text-underline-offset:4px}
 .text-button:hover{color:var(--accent)}
 .outside-note{margin:0;text-align:center;font:italic 16px/1.5 var(--hand);color:var(--text-muted)}
@@ -152,6 +154,10 @@ svg{display:block}
 .chron-link:hover{filter:brightness(1.2)}
 .chest-gate{height:100%;overflow:auto}
 .host-note{max-width:58ch;padding:14px;border:1px solid var(--rule-color);background:oklch(0.57 0.055 185 / .07);color:var(--text-muted);font-size:16px;line-height:1.55}
+.living-dialog{max-width:540px}
+.living-copy{color:oklch(0.84 0.025 91);font:18px/1.6 var(--body)}
+.living-copy p{margin:0 0 16px}
+.living-copy p:last-child{margin-bottom:0}
 .signature-dialog{max-width:580px}
 .signature-dialog h2{text-align:left;margin-left:0}
 .signature-dialog .dialog-sub{text-align:left}
@@ -191,7 +197,7 @@ svg{display:block}
   .brand p{font-size:12px;letter-spacing:.1em}
   .sigil{width:32px;height:32px}
   .auth-trigger{max-width:112px}
-  .edition{font-size:12px;letter-spacing:.02em}
+  .edition{font-size:15px;letter-spacing:.01em}
   .reader-head{grid-template-columns:44px minmax(0,1fr);padding-right:50px}
   .reader-head .external-link{grid-column:2;justify-self:start;margin-top:-8px;padding-top:0}
   .reader-heading p{display:none}
@@ -236,8 +242,11 @@ svg{display:block}
       </button>
     </nav>
     <footer class="codex-foot">
-      <span class="edition">ABRA · POCKET EDITION</span>
-      <button class="text-button" id="signatureTrigger" type="button">Forum signature</button>
+      <p class="edition">Magic has fallen, and the world will never be the same.</p>
+      <div class="footer-links">
+        <button class="text-button" id="signatureTrigger" type="button">Forum signature</button>
+        <button class="text-button" id="livingTrigger" type="button">What is a Living Fiction?</button>
+      </div>
     </footer>
   </section>
   <p class="outside-note">Choose a seal to open the codex.</p>
@@ -294,6 +303,21 @@ svg{display:block}
     <div id="signedInAuth" hidden>
       <div class="account-mark" id="accountInitial" aria-hidden="true">A</div><p class="account-name" id="accountName"></p><p class="account-email" id="accountEmail"></p>
       <div class="button-row"><button class="secondary-button" id="accountChest" type="button">Open Null Chest</button><button class="primary-button" id="signOut" type="button">Sign out</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="scrim" id="livingScrim" aria-hidden="true">
+  <section class="dialog living-dialog" role="dialog" aria-modal="true" aria-labelledby="livingTitle">
+    <button class="close-button" id="livingClose" type="button" aria-label="Close Living Fiction explanation">×</button>
+    <h2 id="livingTitle">A Living Fiction</h2>
+    <p class="dialog-sub">An evolving, persistent form of digital literature.</p>
+    <div class="living-copy">
+      <p>A Living Fiction is a digitally delivered work of fiction in which an ongoing narrative exists alongside a persistent, interactive fictional universe.</p>
+      <p>Readers can follow the central narrative while independently exploring its world through interactive geography, visual storytelling, hidden content, and discoverable artifacts.</p>
+      <p>Optional participation, decisions, and gameplay can unlock additional narrative experiences and discoveries.</p>
+      <p>Objects and story elements can exist as persistent digital collectibles, with defined quantities, rarity, personal collections, and opportunities for display and exchange between readers.</p>
+      <p>The narrative and its world can continue to evolve over time, creating an experience that extends beyond the conventional boundaries of a book, without requiring readers to participate in every interactive element.</p>
     </div>
   </section>
 </div>

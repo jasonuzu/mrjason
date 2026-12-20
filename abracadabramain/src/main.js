@@ -112,7 +112,7 @@
     }
   });
 
-  function makeState({ title, text, actionLabel, action, externalUrl }) {
+  function makeState({ title, text, actionLabel, action }) {
     const state = document.createElement('div');
     state.className = 'state';
     state.innerHTML = '<svg class="state-rune" viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="m16 4 10 21H6L16 4Z"/><circle cx="16" cy="18" r="3"/></svg>';
@@ -133,15 +133,6 @@
       button.addEventListener('click', action);
       state.appendChild(button);
     }
-    if (externalUrl) {
-      const link = document.createElement('a');
-      link.className = 'secondary-button';
-      link.href = externalUrl;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'Open on the main site ↗';
-      state.appendChild(link);
-    }
     return state;
   }
 
@@ -151,7 +142,8 @@
     currentPanel = name;
     $('readerTitle').textContent = panel.title;
     $('readerSubtitle').textContent = panel.subtitle;
-    $('readerExternal').href = panel.url;
+    $('readerExternal').hidden = name === 'chest';
+    if (name !== 'chest') $('readerExternal').href = panel.url;
     Object.values(panels).forEach(item => { $(item.view).hidden = item.view !== panel.view; });
     openScrim($('readerScrim'), $('readerClose'));
 
@@ -366,9 +358,8 @@
     }
     if (!sameOriginAsArchive()) {
       const state = makeState({
-        title: 'Open the Original Vault',
-        text: 'This preview is on a different web address, so it cannot safely share your login with the original Null Chest.',
-        externalUrl: URLS.chest
+        title: 'The Vault Cannot Open Here',
+        text: 'This preview is hosted separately, so it cannot safely share your login with the protected Null Chest.'
       });
       const note = document.createElement('div');
       note.className = 'host-note';
@@ -559,9 +550,9 @@
       ['signin', 'signature-signin.png']
     ];
     const linkedSections = sections.map(([anchor, image]) =>
-      `[url=${pageUrl}#${anchor}][img]${imageUrl(image)}[/img][/url]`
+      `[td width=120][url=${pageUrl}#${anchor}][img]${imageUrl(image)}[/img][/url][/td]`
     ).join('');
-    $('bbcodeBox').textContent = `[img]${imageUrl('signature-header.png')}[/img]\n${linkedSections}`;
+    $('bbcodeBox').textContent = `[img]${imageUrl('signature-header.png')}[/img]\n[table width=480 cellpadding=0 cellspacing=0][tr]${linkedSections}[/tr][/table]`;
     $('iframeBox').textContent = `<iframe src="${pageUrl}" title="Abracadabra field codex" width="480" height="300" style="max-width:100%;border:0" loading="lazy"></iframe>`;
   }
 
@@ -586,6 +577,8 @@
     }
   }
 
+  $('livingTrigger').addEventListener('click', () => openScrim($('livingScrim'), $('livingClose')));
+  $('livingClose').addEventListener('click', () => closeScrim($('livingScrim')));
   $('signatureTrigger').addEventListener('click', () => {
     signatureCodes();
     openScrim($('signatureScrim'), $('copyBBCode'));
