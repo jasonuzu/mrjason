@@ -12,6 +12,11 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 #map,#tileCanvas{touch-action:none}
 #distanceScale{right:64px!important}
 #infoPanel{box-sizing:border-box;z-index:12;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
+#infoSummary{display:none;width:100%;min-height:44px;padding:0;border:0;background:transparent;color:#e8eef7;text-align:left;font:500 13px/1.3 system-ui,-apple-system,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#infoSummary:focus-visible{outline:2px solid #ffe85a;outline-offset:3px}
+#infoPanel.minimized{width:auto!important;min-width:132px;max-width:calc(100% - 20px);padding:4px 10px!important;overflow:hidden;background:#050707!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:4px!important;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+#infoPanel.minimized #infoSummary{display:block}
+#infoPanel.minimized #infoBody,#infoPanel.minimized #editControls,#infoPanel.minimized #infoClose{display:none!important}
 #infoBody,#tileMessageText{overflow-wrap:anywhere}
 #tileMessage{box-sizing:border-box;min-width:0!important;width:min(560px,calc(100% - 24px));max-width:calc(100% - 24px)!important;max-height:calc(100% - 88px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
 #tileMessageFooter{flex-wrap:wrap}
@@ -111,7 +116,8 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   
 
   <!-- Info panel for selected tile -->
-  <div id="infoPanel" style="position:absolute;bottom:10px;left:10px;width:280px;background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:12px;font-size:12px;display:none;z-index:10;">
+  <div id="infoPanel" class="minimized" style="position:absolute;bottom:10px;left:10px;width:280px;background:rgba(15,23,42,0.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:12px;font-size:12px;display:none;z-index:10;">
+    <button id="infoSummary" type="button" aria-expanded="false" aria-controls="infoBody">Tile</button>
     <button id="infoClose" title="Close (Esc)" style="position:absolute;top:6px;right:6px;width:22px;height:22px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#cdd5e0;border-radius:6px;font-size:14px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;">×</button>
     <div id="infoBody"></div>
     <div id="editControls" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.1);">
@@ -7524,6 +7530,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
       view.selected = null;
       const panel = document.getElementById('infoPanel');
       const body = document.getElementById('infoBody');
+      prepareInfoPanel(tx,ty);
       panel.style.display = 'block';
       body.innerHTML =
         `<div style="font-size:12px;line-height:1.6;opacity:0.75;font-style:italic;">` +
@@ -8048,7 +8055,29 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     }
     return null;
   }
+  let currentInfoTileKey = '';
+  function setInfoPanelMinimized(minimized){
+    const panel = document.getElementById('infoPanel');
+    panel.classList.toggle('minimized',minimized);
+    document.getElementById('infoSummary').setAttribute('aria-expanded',String(!minimized));
+  }
+  function prepareInfoPanel(tx,ty){
+    const key = `${tx},${ty}`;
+    if(key !== currentInfoTileKey){
+      currentInfoTileKey = key;
+      setInfoPanelMinimized(true);
+    }
+    const terrain = (tx >= 0 && tx < WORLD_W && ty >= 0 && ty < WORLD_H)
+      ? (TERRAIN_NAMES[tiles[ty*WORLD_W+tx]] || 'Unknown') : 'Unknown';
+    document.getElementById('infoSummary').textContent = `Tile (${tx}, ${ty}) · ${terrain}`;
+  }
+  document.getElementById('infoSummary').addEventListener('click',()=>setInfoPanelMinimized(false));
+  document.getElementById('infoPanel').addEventListener('click',e=>{
+    if(e.target.closest('#infoClose')) return;
+    if(document.getElementById('infoPanel').classList.contains('minimized')) setInfoPanelMinimized(false);
+  });
   function showInfo(tx, ty){
+    prepareInfoPanel(tx,ty);
     const panel = document.getElementById('infoPanel');
     const body = document.getElementById('infoBody');
     // Fog conceals more than the view — a visitor learns nothing about a tile
@@ -8246,6 +8275,8 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   // Close / deselect helpers
   function deselectTile(){
     view.selected = null;
+    currentInfoTileKey = '';
+    setInfoPanelMinimized(true);
     document.getElementById('infoPanel').style.display = 'none';
     draw();
   }
