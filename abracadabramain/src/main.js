@@ -73,6 +73,7 @@
 
   function closeScrim(scrim, restoreFocus = true) {
     const returnFocus = scrim._returnFocus;
+    if (scrim.id === 'readerScrim' && currentPanel === 'atlas') setAtlasActive(false);
     scrim.classList.remove('open');
     scrim.setAttribute('aria-hidden', 'true');
     if (!document.querySelector('.scrim.open')) document.body.classList.remove('modal-open');
@@ -148,7 +149,10 @@
     Object.values(panels).forEach(item => { $(item.view).hidden = item.view !== panel.view; });
     openScrim($('readerScrim'), $('readerClose'));
 
-    if (name === 'atlas') loadAtlas();
+    if (name === 'atlas') {
+      loadAtlas();
+      setAtlasActive(true);
+    }
     if (name === 'chronicles') {
       closeChronicleDetail();
       loadChronicles();
@@ -161,6 +165,15 @@
   });
   $('readerClose').addEventListener('click', () => closeScrim($('readerScrim')));
   $('readerCloseX').addEventListener('click', () => closeScrim($('readerScrim')));
+
+  function setAtlasActive(active) {
+    try {
+      const frameWindow = atlasFrame?.contentWindow;
+      if (frameWindow && typeof frameWindow.atlasSetActive === 'function') {
+        frameWindow.atlasSetActive(active);
+      }
+    } catch (_) { /* Cross-origin embeds use their own visibility observer. */ }
+  }
 
   function loadAtlas() {
     if (atlasFrame) return;
@@ -182,7 +195,9 @@
           atlasFrame.style.maxHeight = 'none';
           atlasFrame.contentWindow.dispatchEvent(new Event('resize'));
         }
-      } catch (_) { /* Cross-origin previews retain the centered 720px map. */ }
+      } catch (_) { /* Cross-origin embeds use their own document sizing. */ }
+      atlasFrame.style.maxHeight = 'none';
+      setAtlasActive($('readerScrim').classList.contains('open') && currentPanel === 'atlas');
       $('atlasLoading').hidden = true;
       atlasFrame.hidden = false;
     });

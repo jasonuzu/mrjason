@@ -1,3 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="data:,">
+<title>Abracadabra — Living Atlas</title>
+<style>
+html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#0b1220}
+#root{width:100%!important;height:100%!important;border-radius:0!important}
+#map{touch-action:none}
+#infoPanel{box-sizing:border-box;z-index:12;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
+#infoBody,#tileMessageText{overflow-wrap:anywhere}
+#tileMessage{box-sizing:border-box;min-width:0!important;width:min(560px,calc(100% - 24px));max-width:calc(100% - 24px)!important;max-height:calc(100% - 88px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
+#tileMessageFooter{flex-wrap:wrap}
+@media(max-width:600px){
+  #clock{max-width:calc(100vw - 92px);padding:7px 9px!important}
+  #dateLine,#timeLine{font-size:12px!important;line-height:1.3}
+  #scaleBar{top:92px!important}
+  #infoPanel{left:8px!important;bottom:8px!important;width:calc(100% - 16px)!important;max-width:calc(100% - 16px);max-height:55%}
+  #tileMessage{bottom:12px!important;max-height:calc(100% - 24px)}
+}
+</style>
+</head>
+<body>
 <div id="root" style="width:100%;height:720px;position:relative;background:#0b1220;border-radius:12px;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#e8eef7;user-select:none;">
   <canvas id="map" style="position:absolute;inset:0;width:100%;height:100%;cursor:grab;image-rendering:pixelated;"></canvas>
   <!-- Selection rectangle as an HTML overlay — guaranteed to render above
@@ -3638,13 +3664,18 @@
     draw();
   });
 
+  let rootWidth = 1, rootHeight = 1;
   function resize(){
     const r = root.getBoundingClientRect();
-    cv.width = Math.floor(r.width * devicePixelRatio);
-    cv.height = Math.floor(r.height * devicePixelRatio);
+    rootWidth = r.width;
+    rootHeight = r.height;
+    // Pixel-art stays crisp without allocating an oversized mobile canvas.
+    const renderRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+    cv.width = Math.floor(r.width * renderRatio);
+    cv.height = Math.floor(r.height * renderRatio);
     cv.style.width = r.width+'px';
     cv.style.height = r.height+'px';
-    ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    ctx.setTransform(renderRatio,0,0,renderRatio,0,0);
   }
   window.addEventListener('resize', ()=>{ resize(); clampView(); draw(); });
   resize();
@@ -3670,7 +3701,10 @@
   // Base tint for sprites and features — driven by the sun at the viewport
   // centre. Kept deliberately gentle, because the terminator overlay does the
   // real day/night darkening per-pixel across the map.
+  let lightingCacheKey = '', lightingCacheValue = null;
   function getLighting(){
+    const key = `${world.day}|${world.hour}|${view.x}|${view.y}`;
+    if(lightingCacheValue && key === lightingCacheKey) return lightingCacheValue;
     const alt = solarAltitudeAt(view.x, view.y, world.day, world.hour);
     // amb: 1 in full day, easing down through twilight to 0.5 at deep night
     const amb = 0.5 + 0.5 * Math.max(0, Math.min(1, (alt + 8) / 18));
@@ -3680,7 +3714,9 @@
     else if(alt > -2) hue = [255,170,105];      // golden hour
     else if(alt > -10)hue = [140,120,160];      // fading twilight
     else              hue = [40,55,105];        // night blue
-    return {amb, hue, alt};
+    lightingCacheKey = key;
+    lightingCacheValue = {amb, hue, alt};
+    return lightingCacheValue;
   }
   // When capturing a region to a sprite we want the materials' true colours,
   // not whatever the sun is doing at that moment. This flag bypasses the tint.
@@ -3701,7 +3737,7 @@
   // gives soft billowing edges instead of visible cells. Two layers of slowly
   // drifting noise make it feel alive rather than painted on.
   const fogCv = document.createElement('canvas');
-  fogCv.width = 160; fogCv.height = 120;
+  fogCv.width = 96; fogCv.height = 72;
   const fogCtx = fogCv.getContext('2d');
   const fogImg = fogCtx.createImageData(fogCv.width, fogCv.height);
   const fogNoiseA = makeNoise(0xF06 ^ SEED, 32, 32);
@@ -3946,13 +3982,11 @@
   function rgbStr(c){return `rgb(${c[0]},${c[1]},${c[2]})`;}
 
   function worldToScreen(wx, wy){
-    const r = root.getBoundingClientRect();
-    const cx = r.width/2, cy = r.height/2;
+    const cx = rootWidth/2, cy = rootHeight/2;
     return [(wx-view.x)*view.scale + cx, (wy-view.y)*view.scale + cy];
   }
   function screenToWorld(sx, sy){
-    const r = root.getBoundingClientRect();
-    const cx = r.width/2, cy = r.height/2;
+    const cx = rootWidth/2, cy = rootHeight/2;
     return [(sx-cx)/view.scale + view.x, (sy-cy)/view.scale + view.y];
   }
 
@@ -7094,6 +7128,15 @@
   // ============ INTERACTION ============
   let dragging = false, dragStart=null, dragOrigin=null, didDrag=false, mouseDownAt=0, activePointerId=null;
   let painting = false;   // a brush tool is mid-stroke
+  let drawScheduled = false;
+  function scheduleDraw(){
+    if(drawScheduled) return;
+    drawScheduled = true;
+    requestAnimationFrame(()=>{
+      drawScheduled = false;
+      draw();
+    });
+  }
 
   // Hard reset: clear dragging state any time we detect the mouse is moving
   // without a button held. This is a safety net — without it, a missed mouseup
@@ -7247,7 +7290,7 @@
         if(moved) editor.hoverTile = [tx,ty];
         // Mid-stroke: keep painting as the cursor sweeps across tiles
         if(painting && e.buttons === 1 && moved) applyBrushAt(tx, ty);
-        if(moved) draw();
+        if(moved) scheduleDraw();
       }
     }
     if(!dragging) return;
@@ -7262,7 +7305,7 @@
     view.y = dragOrigin[1] - dy/view.scale;
     clampView();
     updateClock();
-    draw();
+    scheduleDraw();
   });
   // If the cursor leaves the window entirely while dragging, end the drag.
   window.addEventListener('blur', ()=>{
@@ -7298,7 +7341,7 @@
     view.y += wyBefore - wyAfter;
     clampView();
     updateZoomLabel();
-    draw();
+    scheduleDraw();
   }, {passive:false});
 
   // Compute the smallest scale at which the map still fills the viewport. Below
@@ -7384,7 +7427,7 @@
       }
       view.x = touchState.vx - dx/view.scale;
       view.y = touchState.vy - dy/view.scale;
-      clampView(); draw();
+      clampView(); scheduleDraw();
     } else if(touchState.kind==='pinch' && e.touches.length===2){
       const [a,b] = [e.touches[0], e.touches[1]];
       const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
@@ -7394,7 +7437,7 @@
       view.scale = Math.max(view.minScale, Math.min(view.maxScale, touchState.s0 * (d/touchState.d0)));
       const [wxA, wyA] = screenToWorld(mx,my);
       view.x += wxB - wxA; view.y += wyB - wyA;
-      clampView(); updateZoomLabel(); draw();
+      clampView(); updateZoomLabel(); scheduleDraw();
     }
   }, {passive:false});
   cv.addEventListener('touchend', (e)=>{
@@ -9852,6 +9895,14 @@
     let last = performance.now();
     function step(now){
       if(!tileView.open) return;
+      if(!atlasCanRender()){
+        tileView.rafId = requestAnimationFrame(step);
+        return;
+      }
+      if(now - last < 33){
+        tileView.rafId = requestAnimationFrame(step);
+        return;
+      }
       const dt = Math.min(0.1, (now - last)/1000);
       last = now;
       tileView.animT += dt;
@@ -12859,9 +12910,39 @@
   let lastDrawAt = 0;
   let lastClockMin = -1;
   let lastEventSig = '';   // tracks the currently-displayed event text to detect changes
+  let lastWorldRefreshAt = 0;
+  let atlasActive = true, atlasInView = true;
+  function atlasCanRender(){ return atlasActive && atlasInView && !document.hidden; }
+  window.atlasSetActive = active => {
+    atlasActive = !!active;
+    if(atlasActive){
+      refreshWorld();
+      resize();
+      clampView();
+      draw();
+    }
+  };
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(entries => {
+      atlasInView = entries[0]?.isIntersecting !== false;
+    }, {threshold:0.01}).observe(root);
+  }
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden && atlasActive){
+      refreshWorld();
+      draw();
+    }
+  });
   function loop(now){
     try {
-      refreshWorld();
+      if(!atlasCanRender()){
+        requestAnimationFrame(loop);
+        return;
+      }
+      if(now - lastWorldRefreshAt >= 100){
+        refreshWorld();
+        lastWorldRefreshAt = now;
+      }
       // Always keep the selection overlay in sync with view state. This runs
       // every animation frame regardless of whether draw() runs, so the outline
       // always tracks view.selected through pans, zooms, and clicks.
@@ -12915,8 +12996,11 @@
                     || wzActive;
       // Refresh often enough that the terminator glides rather than steps
       const needLight = minChanged || (now - lastDrawAt > 1500);
+      // Atmospheric motion uses an adaptive budget: slow ambience at world
+      // scale, smoother detail only when the user zooms into it.
+      const frameInterval = view.scale < 8 ? 100 : view.scale < 30 ? 66 : 33;
       if(needAnim){
-        if(now - lastDrawAt >= 33){
+        if(now - lastDrawAt >= frameInterval){
           draw();
           lastDrawAt = now;
         }
@@ -12938,3 +13022,5 @@
   requestAnimationFrame(loop);
 })();
 </script>
+</body>
+</html>
