@@ -9,7 +9,7 @@
 <style>
 html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#0b1220}
 #root{width:100%!important;height:100%!important;border-radius:0!important}
-#map{touch-action:none}
+#map,#tileCanvas{touch-action:none}
 #distanceScale{right:64px!important}
 #infoPanel{box-sizing:border-box;z-index:12;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
 #infoBody,#tileMessageText{overflow-wrap:anywhere}
@@ -9614,16 +9614,21 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
       }
     }
 
-    // ---- 5d. Selected cell (Select tool) ----
-    if(isLoggedIn && tileView.tool === 'select' && tileView.selectedCell){
+    // ---- 5d. Selected cell — persistent for visitors and editors ----
+    if(tileView.selectedCell && (tileView.tool === 'select' || !isLoggedIn)){
       const {sx, sy} = tileView.selectedCell;
-      const pulse = 0.55 + 0.35*Math.sin(tsec*3);
-      c.strokeStyle = `rgba(120,230,255,${pulse.toFixed(3)})`;
-      c.lineWidth = Math.max(2, u*0.12);
-      c.strokeRect(originX + sx*u, originY + sy*u, u, u);
-      c.strokeStyle = 'rgba(0,0,0,0.65)';
-      c.lineWidth = 1;
-      c.strokeRect(originX + sx*u - 1, originY + sy*u - 1, u+2, u+2);
+      const pulse = 0.68 + 0.28*Math.sin(tsec*3);
+      const x = originX + sx*u, y = originY + sy*u;
+      c.save();
+      c.fillStyle = 'rgba(255,232,90,0.10)';
+      c.fillRect(x,y,u,u);
+      c.strokeStyle = 'rgba(0,0,0,0.85)';
+      c.lineWidth = Math.max(2,u*0.12);
+      c.strokeRect(x-1,y-1,u+2,u+2);
+      c.strokeStyle = `rgba(255,232,90,${pulse.toFixed(3)})`;
+      c.lineWidth = Math.max(1.5,u*0.07);
+      c.strokeRect(x,y,u,u);
+      c.restore();
     }
 
     // ---- 5d2. Grab marquee ----
@@ -9853,6 +9858,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     tileView.animT = 0;
     tileView.zoom = 1;
     tileView.panX = 0; tileView.panY = 0;
+    resetTileGesture();
     tileView.hover = null;
 
     // Load any saved paint/sprites for this tile
@@ -9874,7 +9880,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     document.getElementById('tileFooter').innerHTML =
       `<div>${weatherIcons[w]||''} ${w} · ${seasonIcons[season]} ${season}</div>` +
       `<div style="opacity:0.65;">${SUB_GRID}×${SUB_GRID} sub-grid · ${Math.round(KM_PER_TILE*1000/SUB_GRID)} m per cell</div>` +
-      `<div style="opacity:0.5;margin-top:3px;">Scroll to zoom · Space or right-drag to pan</div>`;
+      `<div style="opacity:0.5;margin-top:3px;">${navigator.maxTouchPoints > 0 ? 'Drag to pan · Pinch to zoom · Tap to select' : 'Scroll to zoom · Space or right-drag to pan'}</div>`;
 
     document.getElementById('tileDetail').style.display = 'block';
     document.getElementById('tileTools').style.display = isLoggedIn ? 'block' : 'none';
@@ -9898,6 +9904,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 
   function closeTileDetail(){
     tileView.open = false;
+    resetTileGesture();
     document.getElementById('tileDetail').style.display = 'none';
     if(tileView.rafId){ cancelAnimationFrame(tileView.rafId); tileView.rafId = null; }
     updateEnterTileButton();
@@ -10182,71 +10189,180 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     tileView.dirty = true;
   }
 
+  const tileGesture = {
+    pointers:new Map(), mode:'idle', moved:false,
+    startX:0,startY:0,panOriginX:0,panOriginY:0,pinch:null
+  };
+  function resetTileGesture(){
+    tileGesture.pointers.clear();
+    tileGesture.mode = 'idle';
+    tileGesture.moved = false;
+    tileGesture.pinch = null;
+  }
+  function beginTilePan(x,y){
+    tileGesture.mode = 'pan';
+    tileGesture.moved = true;
+    tileGesture.startX = x;
+    tileGesture.startY = y;
+    tileGesture.panOriginX = tileView.panX;
+    tileGesture.panOriginY = tileView.panY;
+  }
+  function tileTouchDown(e){
+    if(!tileView.open) return true;
+    e.preventDefault();
+    tileGesture.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{ tileCv.setPointerCapture(e.pointerId); }catch(_){}
+    if(tileGesture.pointers.size === 1){
+      tileGesture.mode = (!isLoggedIn || tileView.tool === 'select') ? 'tap' : 'edit';
+      tileGesture.moved = false;
+      tileGesture.startX = e.clientX;
+      tileGesture.startY = e.clientY;
+      tileGesture.panOriginX = tileView.panX;
+      tileGesture.panOriginY = tileView.panY;
+      return tileGesture.mode === 'tap';
+    }
+    if(tileGesture.pointers.size === 2){
+      if(!tileView.u) drawTileDetail();
+      const [a,b] = [...tileGesture.pointers.values()];
+      const r = tileCv.getBoundingClientRect();
+      const cx = (a.x+b.x)/2-r.left, cy = (a.y+b.y)/2-r.top;
+      tileGesture.mode = 'pinch';
+      tileGesture.moved = true;
+      tileGesture.pinch = {
+        distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
+        zoom:tileView.zoom,
+        worldX:(cx-tileView.originX)/tileView.u,
+        worldY:(cy-tileView.originY)/tileView.u
+      };
+      // A second finger turns any pending edit into a viewport gesture.
+      tileView.painting = false;
+      tileView.panning = false;
+      tileView.shapeStart = null;
+      tileView.shapeEnd = null;
+      tileView.grabDrag = null;
+      tileView.lastPaint = null;
+      return true;
+    }
+    return true;
+  }
+  function tileTouchMove(e){
+    if(!tileGesture.pointers.has(e.pointerId)) return tileGesture.mode !== 'edit';
+    e.preventDefault();
+    tileGesture.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(tileGesture.mode === 'pinch' && tileGesture.pinch){
+      const [a,b] = [...tileGesture.pointers.values()];
+      if(!a || !b) return true;
+      const r = tileCv.getBoundingClientRect();
+      const mx = (a.x+b.x)/2-r.left, my = (a.y+b.y)/2-r.top;
+      const distance = Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+      const pinch = tileGesture.pinch;
+      tileView.zoom = Math.max(1,Math.min(14,pinch.zoom*(distance/pinch.distance)));
+      const baseU = Math.min(r.width,r.height-56)/SUB_GRID;
+      const u2 = baseU*tileView.zoom;
+      tileView.panX = mx - pinch.worldX*u2 - (r.width-u2*SUB_GRID)/2;
+      tileView.panY = my - pinch.worldY*u2 - (r.height-u2*SUB_GRID)/2 - 8;
+      clampTilePan();
+      updateTileZoomLabel();
+      return true;
+    }
+    if(tileGesture.mode === 'tap'){
+      const distance = Math.hypot(e.clientX-tileGesture.startX,e.clientY-tileGesture.startY);
+      if(distance > 8) beginTilePan(tileGesture.startX,tileGesture.startY);
+    }
+    if(tileGesture.mode === 'pan'){
+      tileView.panX = tileGesture.panOriginX + e.clientX - tileGesture.startX;
+      tileView.panY = tileGesture.panOriginY + e.clientY - tileGesture.startY;
+      clampTilePan();
+      return true;
+    }
+    return tileGesture.mode !== 'edit';
+  }
+  function tileTouchEnd(e){
+    const mode = tileGesture.mode;
+    if(!tileGesture.pointers.has(e.pointerId)) return mode !== 'edit';
+    e.preventDefault();
+    tileGesture.pointers.delete(e.pointerId);
+    if(mode === 'tap' && !tileGesture.moved && e.type !== 'pointercancel'){
+      handleTileInteraction(e.clientX,e.clientY);
+    }
+    if(mode === 'pinch'){
+      if(tileGesture.pointers.size === 1){
+        const remaining = [...tileGesture.pointers.values()][0];
+        beginTilePan(remaining.x,remaining.y);
+      } else if(tileGesture.pointers.size === 0){
+        resetTileGesture();
+      }
+      return true;
+    }
+    if(tileGesture.pointers.size === 0){
+      const handled = mode !== 'edit';
+      resetTileGesture();
+      return handled;
+    }
+    if(mode !== 'edit'){
+      const remaining = [...tileGesture.pointers.values()][0];
+      beginTilePan(remaining.x,remaining.y);
+      return true;
+    }
+    return false;
+  }
+
+  function handleTileInteraction(clientX,clientY){
+    const p = tileCanvasToSub(clientX,clientY);
+    const editingTool = isLoggedIn && (tileView.tool === 'paint' || tileView.tool === 'erase' || tileView.tool === 'sprite');
+    if(!p || editingTool) return;
+    const nowSec = tileView.animT;
+    // Click-triggered animation directly under the cursor (topmost wins).
+    for(let i = tileView.placed.length - 1; i >= 0; i--){
+      const inst = tileView.placed[i];
+      if(p.sx < inst.x || p.sx >= inst.x + inst.size) continue;
+      if(p.sy < inst.y || p.sy >= inst.y + inst.size) continue;
+      const entry = getSprite(inst.sid);
+      if(isAnim(entry) && entry.trigger === 'click'){
+        const cycle = entry.frames.length / (entry.fps || 4);
+        inst.playFrom = nowSec;
+        inst.playUntil = nowSec + cycle;
+      }
+      break;
+    }
+    const hit = interactionAt(p.sx,p.sy);
+    if(hit){
+      if(hit.linkAuto && hit.link){
+        window.open(hit.link,hit.linkTarget || '_blank','noopener,noreferrer');
+      } else if(hit.msg || hit.link){
+        showTileMessage(hit);
+      }
+    }
+    // Every visitor gets a persistent selection, not just editors.
+    tileView.selectedCell = {sx:p.sx,sy:p.sy};
+    if(isLoggedIn && tileView.tool === 'select'){
+      tileView.selectedPlaced = null;
+      for(let i = tileView.placed.length - 1; i >= 0; i--){
+        const inst = tileView.placed[i];
+        const pos = (inst.path && inst.path.length >= 2)
+          ? positionAlongPath(inst,tileView.animT)
+          : {x:inst.x,y:inst.y};
+        if(p.sx < pos.x || p.sx >= pos.x + inst.size) continue;
+        if(p.sy < pos.y || p.sy >= pos.y + inst.size) continue;
+        tileView.selectedPlaced = i;
+        break;
+      }
+      syncCellPanel();
+    }
+  }
+
   tileCv.addEventListener('pointerdown', (e)=>{
+    if(e.pointerType === 'touch' && tileTouchDown(e)) return;
     if(!tileView.open) return;
     // Middle button or right button (or space held) pans the scene
     if(e.button === 1 || e.button === 2 || tileView.spaceHeld){
       tileView.panning = true;
-      tileView.panStart = [e.clientX, e.clientY, tileView.panX, tileView.panY];
+      tileView.panStart = [e.clientX,e.clientY,tileView.panX,tileView.panY];
       tileCv.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
     }
-    // Interaction pass — runs for everyone, logged in or not.
-    // Everything here is scoped to the exact cell that was clicked: a
-    // click-triggered animation only plays if the click landed inside its
-    // footprint, and a message only appears if the click landed inside the
-    // zone it was attached to.
-    {
-      const p = tileCanvasToSub(e.clientX, e.clientY);
-      const editingTool = isLoggedIn && (tileView.tool === 'paint' || tileView.tool === 'erase' || tileView.tool === 'sprite');
-      if(p && !editingTool){
-        const nowSec = tileView.animT;
-        // 1. Click-triggered animation directly under the cursor (topmost wins)
-        for(let i = tileView.placed.length - 1; i >= 0; i--){
-          const inst = tileView.placed[i];
-          if(p.sx < inst.x || p.sx >= inst.x + inst.size) continue;
-          if(p.sy < inst.y || p.sy >= inst.y + inst.size) continue;
-          const entry = getSprite(inst.sid);
-          if(isAnim(entry) && entry.trigger === 'click'){
-            const cycle = (entry.frames.length) / (entry.fps || 4);
-            inst.playFrom  = nowSec;
-            inst.playUntil = nowSec + cycle;
-          }
-          break;
-        }
-        // 2. Interaction attached to a zone containing this cell
-        const hit = interactionAt(p.sx, p.sy);
-        if(hit){
-          if(hit.linkAuto && hit.link){
-            // Skip the box entirely and follow the link straight away
-            window.open(hit.link, hit.linkTarget || '_blank', 'noopener,noreferrer');
-          } else if(hit.msg || hit.link){
-            showTileMessage(hit);
-          }
-        }
-
-        // 3. In Select mode (editing), remember what was clicked so the panel
-        //    can act on it — a placed sprite if one is under the cursor,
-        //    otherwise the bare cell for attaching an interaction.
-        if(isLoggedIn && tileView.tool === 'select'){
-          tileView.selectedCell = {sx: p.sx, sy: p.sy};
-          // Hit-test placed items topmost-first, honouring live path positions
-          tileView.selectedPlaced = null;
-          for(let i = tileView.placed.length - 1; i >= 0; i--){
-            const inst = tileView.placed[i];
-            const pos = (inst.path && inst.path.length >= 2)
-              ? positionAlongPath(inst, tileView.animT)
-              : {x: inst.x, y: inst.y};
-            if(p.sx < pos.x || p.sx >= pos.x + inst.size) continue;
-            if(p.sy < pos.y || p.sy >= pos.y + inst.size) continue;
-            tileView.selectedPlaced = i;
-            break;
-          }
-          syncCellPanel();
-        }
-      }
-    }
+    handleTileInteraction(e.clientX,e.clientY);
     if(!isLoggedIn) return;
     // Placing a sprite takes priority over painting
     if(tileView.tool === 'sprite' && tileView.activeSprite){
@@ -10340,6 +10456,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   tileCv.addEventListener('contextmenu', (e)=>{ if(tileView.open) e.preventDefault(); });
 
   tileCv.addEventListener('pointermove', (e)=>{
+    if(e.pointerType === 'touch' && tileTouchMove(e)) return;
     if(!tileView.open) return;
     if(tileView.panning && tileView.panStart){
       tileView.panX = tileView.panStart[2] + (e.clientX - tileView.panStart[0]);
@@ -10382,6 +10499,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   tileCv.addEventListener('pointerleave', ()=>{ tileView.hover = null; });
 
   function endTilePaint(e){
+    if(e.pointerType === 'touch' && tileTouchEnd(e)) return;
     if(tileView.grabDrag){
       tileView.grab = grabSelection();
       tileView.grabDrag = null;
@@ -10403,29 +10521,32 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   tileCv.addEventListener('pointerup', endTilePaint);
   tileCv.addEventListener('pointercancel', endTilePaint);
 
-  // Wheel zooms the tile scene, anchored on the cursor
+  function zoomTileAt(factor,clientX,clientY){
+    if(!tileView.open) return;
+    if(!tileView.u) drawTileDetail();
+    const r = tileCv.getBoundingClientRect();
+    const mx = clientX == null ? r.width/2 : clientX-r.left;
+    const my = clientY == null ? r.height/2 : clientY-r.top;
+    const beforeX = (mx-tileView.originX)/tileView.u;
+    const beforeY = (my-tileView.originY)/tileView.u;
+    const nextZoom = Math.max(1,Math.min(14,tileView.zoom*factor));
+    if(nextZoom === tileView.zoom) return;
+    tileView.zoom = nextZoom;
+    const baseU = Math.min(r.width,r.height-56)/SUB_GRID;
+    const u2 = baseU*tileView.zoom;
+    const ox2 = (r.width-u2*SUB_GRID)/2+tileView.panX;
+    const oy2 = (r.height-u2*SUB_GRID)/2+8+tileView.panY;
+    tileView.panX += mx-(ox2+beforeX*u2);
+    tileView.panY += my-(oy2+beforeY*u2);
+    clampTilePan();
+    updateTileZoomLabel();
+  }
+
+  // Wheel and button zoom share the same cursor/centre anchoring as pinch.
   tileCv.addEventListener('wheel', (e)=>{
     if(!tileView.open) return;
     e.preventDefault();
-    const r = tileCv.getBoundingClientRect();
-    const mx = e.clientX - r.left, my = e.clientY - r.top;
-    // World position under cursor before zoom
-    const beforeX = (mx - tileView.originX) / tileView.u;
-    const beforeY = (my - tileView.originY) / tileView.u;
-    const factor = e.deltaY < 0 ? 1.18 : 1/1.18;
-    tileView.zoom = Math.max(1, Math.min(14, tileView.zoom * factor));
-    // Recompute layout to find where that point landed, then correct the pan
-    const W = r.width, H = r.height;
-    const baseU = Math.min(W, H - 56) / SUB_GRID;
-    const u2 = baseU * tileView.zoom;
-    const ox2 = (W - u2*SUB_GRID)/2 + tileView.panX;
-    const oy2 = (H - u2*SUB_GRID)/2 + 8 + tileView.panY;
-    const afterX = ox2 + beforeX*u2;
-    const afterY = oy2 + beforeY*u2;
-    tileView.panX += mx - afterX;
-    tileView.panY += my - afterY;
-    clampTilePan();
-    updateTileZoomLabel();
+    zoomTileAt(e.deltaY < 0 ? 1.18 : 1/1.18,e.clientX,e.clientY);
   }, {passive:false});
 
   // Keep at least part of the tile on screen
@@ -11179,13 +11300,15 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
              : (n === 1 ? '1 cell' : `${n} cells`);
   }
   document.getElementById('tileZoomIn').onclick = ()=>{
-    tileView.zoom = Math.min(14, tileView.zoom * 1.4); clampTilePan(); updateTileZoomLabel();
+    zoomTileAt(1.4);
   };
   document.getElementById('tileZoomOut').onclick = ()=>{
-    tileView.zoom = Math.max(1, tileView.zoom / 1.4); clampTilePan(); updateTileZoomLabel();
+    zoomTileAt(1/1.4);
   };
   document.getElementById('tileZoomReset').onclick = ()=>{
-    tileView.zoom = 1; tileView.panX = 0; tileView.panY = 0; updateTileZoomLabel();
+    tileView.zoom = 1; tileView.panX = 0; tileView.panY = 0;
+    resetTileGesture();
+    updateTileZoomLabel();
   };
   document.getElementById('tileSave').onclick = saveTileDetail;
   document.getElementById('tileClear').onclick = ()=>{
