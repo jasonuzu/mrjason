@@ -63,16 +63,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .slot .v{font-family:var(--hand);font-size:19px;color:var(--ash-dim);font-style:italic}
 
 .acts{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
-.btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--display);font-size:12px;letter-spacing:.19em;
+.btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--display);font-size:12px;letter-spacing:.19em;min-height:44px;
   padding:11px 22px;border:1px solid rgba(192,154,91,.42);color:var(--vellum);background:rgba(20,26,25,.6);transition:.35s}
 .btn:hover{border-color:var(--gem);box-shadow:0 0 26px -6px rgba(127,227,208,.45);background:rgba(30,44,41,.72)}
 .btn.solid{background:linear-gradient(180deg,rgba(78,141,128,.32),rgba(78,141,128,.14));border-color:rgba(127,227,208,.5)}
 
 @media (max-width:620px){
   body{font-size:17px}.shell{padding:0 18px 70px}
-  .head{padding:44px 0 18px}.head h1{font-size:31px}
+  .head{padding:44px 0 18px}.head h1{font-size:29px;letter-spacing:.1em}
   .sheet{padding:32px 22px}
+  .rail{gap:8px}.mark{font-size:12px;letter-spacing:.1em}
+  .rail .right button{min-height:44px}
   .rail .right a{display:none}
+  .acts{gap:10px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}
 </style>

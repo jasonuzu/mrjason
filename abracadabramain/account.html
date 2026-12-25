@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a0a">
+<link rel="icon" href="data:,">
+<title>Abracadabra — The Threshold</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--ink:#080a0a;--raised:#101716;--teal:#4e8d80;--gem:#7fe3d0;--brass:#c09a5b;--vellum:#e4dac2;--ash:#8c948f;--dim:#68716d;--display:"IM Fell English SC",Georgia,serif;--body:"EB Garamond",Georgia,serif;--hand:"IM Fell English",Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:radial-gradient(800px 500px at 50% 0%,rgba(78,141,128,.17),transparent 68%),linear-gradient(#0b100f,var(--ink));color:var(--vellum);font:16px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E")}
+main{position:relative;z-index:1;display:grid;place-items:center;min-height:100dvh;padding:max(20px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom))}
+.card{width:100%;max-width:440px;padding:30px 22px 24px;border:1px solid rgba(192,154,91,.32);background:linear-gradient(180deg,rgba(16,23,22,.97),rgba(8,10,10,.97));box-shadow:0 28px 80px -28px rgba(0,0,0,.95)}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;color:var(--teal)}
+.brand svg{width:34px;height:34px}
+h1{margin:0;text-align:center;font:400 26px/1.2 var(--display);letter-spacing:.14em}
+.sub{margin:8px 0 22px;text-align:center;font:italic 17px/1.5 var(--hand);color:var(--ash)}
+.tabs{display:flex;margin-bottom:20px;border:1px solid rgba(192,154,91,.24)}
+.tab{flex:1;min-height:44px;border:0;background:transparent;color:var(--ash);font:12px/1.3 var(--display);letter-spacing:.1em;cursor:pointer}
+.tab[aria-selected="true"]{background:rgba(78,141,128,.18);color:var(--vellum)}
+.field{margin-bottom:15px}
+label{display:block;margin-bottom:6px;color:var(--teal);font:12px/1.3 var(--display);letter-spacing:.12em}
+input{width:100%;min-height:46px;padding:10px 12px;border:1px solid rgba(192,154,91,.28);border-radius:0;background:rgba(5,8,8,.8);color:var(--vellum);font:16px/1.4 var(--body)}
+input:focus{outline:0;border-color:var(--gem);box-shadow:0 0 0 2px rgba(127,227,208,.12)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:wait;opacity:.6}
+:focus-visible{outline:2px solid var(--gem);outline-offset:3px}
+.submit{width:100%;min-height:46px;padding:10px 16px;border:1px solid rgba(127,227,208,.48);background:rgba(78,141,128,.22);color:var(--gem);font:13px/1.3 var(--display);letter-spacing:.12em}
+.submit:hover{background:rgba(78,141,128,.32)}
+.switch{display:block;min-height:44px;margin:12px auto 0;padding:8px;border:0;background:transparent;color:var(--ash);font:italic 15px/1.5 var(--hand);text-decoration:underline;text-underline-offset:4px}
+.message{display:none;margin:0 0 15px;padding:10px 12px;border-left:2px solid #c97a62;background:rgba(201,122,98,.08);color:#e2a791}
+.message.show{display:block}
+.message.info{border-left-color:var(--teal);background:rgba(78,141,128,.1);color:#a9d8cd}
+.return{display:block;width:max-content;max-width:100%;min-height:44px;margin:16px auto 0;padding:10px 4px;color:var(--dim);font:12px/1.4 var(--display);letter-spacing:.08em;text-align:center;text-decoration:underline;text-decoration-color:rgba(192,154,91,.3);text-underline-offset:4px}
+.return:hover{color:var(--gem)}
+@media(min-width:480px){.card{padding:34px 32px 28px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card" aria-labelledby="pageTitle">
+    <div class="brand" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="24" cy="24" r="18"/><path d="M24 6 8 35h32L24 6Z"/><circle cx="24" cy="27" r="5"/></svg></div>
+    <h1 id="pageTitle">The Threshold</h1>
+    <p class="sub">Speak your name and the archive opens.</p>
+    <div class="tabs" role="tablist" aria-label="Account action">
+      <button class="tab" id="tabIn" type="button" role="tab" aria-selected="true">Sign in</button>
+      <button class="tab" id="tabNew" type="button" role="tab" aria-selected="false">Create account</button>
+    </div>
+    <p class="message" id="message" role="status"></p>
+    <form id="accountForm" novalidate>
+      <div class="field" id="nameField" hidden><label for="name">Name in the book</label><input id="name" type="text" autocomplete="name" placeholder="How you'll be listed"></div>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@somewhere" required></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required></div>
+      <button class="submit" id="submit" type="submit">Sign in</button>
+    </form>
+    <button class="switch" id="switch" type="button">No account yet? Create one.</button>
+    <a class="return" href="field-codex.html">Return to the field codex</a>
+  </section>
+</main>
+<script>
+(() => {
+  const SUPABASE_URL = 'https://mhlwfevnjpezaaocbwwr.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1obHdmZXZuanBlemFhb2Nid3dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3OTA1NjcsImV4cCI6MjA5NjM2NjU2N30.pIpC9ZrNTd16_A0aLl6TPokhEshElq0dNrMNwyMEJg0';
+  const db = window.supabase ? window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) : null;
+  const $ = id => document.getElementById(id);
+  let mode = 'in';
+
+  function destination(){
+    const raw = new URLSearchParams(window.location.search).get('redirect');
+    if(raw){
+      try {
+        const target = new URL(raw,window.location.href);
+        if(target.origin === window.location.origin && ['http:','https:'].includes(target.protocol)) return target.href;
+      } catch(_) {}
+    }
+    return 'field-codex.html';
+  }
+  const redirectTo = destination();
+  function clearMessage(){ $('message').className = 'message'; $('message').textContent = ''; }
+  function showMessage(text,info=false){ $('message').textContent = text; $('message').className = 'message show' + (info ? ' info' : ''); }
+  function setMode(next){
+    mode = next;
+    const creating = next === 'new';
+    $('tabIn').setAttribute('aria-selected',String(!creating));
+    $('tabNew').setAttribute('aria-selected',String(creating));
+    $('nameField').hidden = !creating;
+    $('submit').textContent = creating ? 'Create account' : 'Sign in';
+    $('password').autocomplete = creating ? 'new-password' : 'current-password';
+    $('switch').textContent = creating ? 'Already listed? Sign in instead.' : 'No account yet? Create one.';
+    clearMessage();
+  }
+  $('tabIn').addEventListener('click',() => setMode('in'));
+  $('tabNew').addEventListener('click',() => setMode('new'));
+  $('switch').addEventListener('click',() => setMode(mode === 'in' ? 'new' : 'in'));
+
+  $('accountForm').addEventListener('submit',async event => {
+    event.preventDefault();
+    clearMessage();
+    if(!db){ showMessage('The account service did not load. Check your connection and try again.'); return; }
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    const name = $('name').value.trim();
+    if(!email || !password) return showMessage('Enter your email and password.');
+    if(!/^\S+@\S+\.\S+$/.test(email)) return showMessage('Enter a valid email address.');
+    if(mode === 'new' && !name) return showMessage('Add the name you want listed in the book.');
+    if(mode === 'new' && password.length < 6) return showMessage('Passwords need at least 6 characters.');
+    const button = $('submit');
+    button.disabled = true;
+    button.textContent = mode === 'new' ? 'Creating…' : 'Entering…';
+    try {
+      if(mode === 'new'){
+        const {data,error} = await db.auth.signUp({email,password,options:{data:{display_name:name}}});
+        if(error) throw error;
+        if(!data.session){
+          setMode('in');
+          showMessage('Account created. Confirm it from your email, then sign in.',true);
+          return;
+        }
+      } else {
+        const {error} = await db.auth.signInWithPassword({email,password});
+        if(error) throw error;
+      }
+      window.location.replace(redirectTo);
+    } catch(error) {
+      showMessage(error?.message || 'That did not work. Try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = mode === 'new' ? 'Create account' : 'Sign in';
+    }
+  });
+
+  if(db){
+    db.auth.getSession().then(({data:{session}}) => {
+      if(session) window.location.replace(redirectTo);
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>

@@ -641,6 +641,33 @@ body::before {
 }
 .item-card:has(.entity-portrait-frame) { min-height: 0 !important; }
 
+/* Responsive navigation, readable cards, and touch-safe dialogs. */
+.nav-links a:focus-visible,.nav-links button:focus-visible,.toolbar-btn:focus-visible,.modal-btn:focus-visible,.curse-type-tip:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (max-width: 600px) {
+  .nav-bar { flex-wrap:wrap;gap:6px 12px;padding:8px 14px; }
+  .nav-links { display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 12px; }
+  .nav-links a,.nav-links button { display:inline-flex;align-items:center;min-height:44px;margin-left:0;padding:6px 0; }
+  .page-wrap { padding:24px 12px 64px; }
+  .collection-grid { grid-template-columns:minmax(0,1fr); }
+  .toolbar-btn,.modal-btn { min-height:44px; }
+  .modal-box { max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px 20px;overscroll-behavior:contain; }
+  .modal-btns { flex-wrap:wrap; }
+  .modal-btns .modal-btn { flex:1;min-width:120px; }
+  .modal-input { min-height:44px;font-size:16px; }
+  .item-card { padding-left:16px !important;padding-right:16px !important; }
+  .item-name { padding-right:64px;overflow-wrap:anywhere; }
+  .item-curse-type { font-size:11px;letter-spacing:1.2px;line-height:1.6;color:var(--text-dim); }
+  .cc-footer { flex-wrap:wrap;gap:6px; }
+  .cc-footer-uid,.cc-footer-date { font-size:11px;letter-spacing:.5px; }
+  .send-item-line { flex-wrap:wrap; }
+  .send-item-line .sil-uid { font-size:11px;overflow-wrap:anywhere;white-space:normal; }
+  .ct-tooltip { max-width:calc(100vw - 24px);font-size:14px; }
+}
+@media (max-width: 360px) {
+  .nav-logo { width:100%;text-align:center; }
+  .nav-links { width:100%;justify-content:center; }
+}
+
 </style>
 </head>
 <body>
@@ -4852,7 +4879,7 @@ function renderCard(item, isNew) {
         <div class="item-name ${cfg.nameClass}">${item.archivalId}</div>
         <div class="item-base-type">${item.baseType}</div>
         <div class="item-curse-type">
-          <span class="curse-type-tip" data-tip="${item.curseType.desc.replace(/"/g,'&quot;')}">${item.curseType.label} — ${item.curseType.subtype}</span>
+          <span class="curse-type-tip" tabindex="0" role="button" data-tip="${item.curseType.desc.replace(/"/g,'&quot;')}">${item.curseType.label} — ${item.curseType.subtype}</span>
         </div>
         <div style="height:1px;background:linear-gradient(to right,transparent,${bs.dividerColor},transparent);margin:10px 0 14px;"></div>
         <div style="font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;color:${bs.headerColor};opacity:0.8;margin-bottom:8px;">${bs.headerLabel}</div>
@@ -4896,7 +4923,7 @@ function renderCard(item, isNew) {
       <div class="item-name ${cfg.nameClass}">${item.archivalId}</div>
       <div class="item-base-type">${item.baseType}</div>
       <div class="item-curse-type">
-        <span class="curse-type-tip" data-tip="${item.curseType.desc.replace(/"/g, '&quot;')}">${curseLabel}</span>
+        <span class="curse-type-tip" tabindex="0" role="button" data-tip="${item.curseType.desc.replace(/"/g, '&quot;')}">${curseLabel}</span>
         · ${domainLabel} Domain
       </div>
       <div class="item-divider gold"></div>
@@ -5294,27 +5321,57 @@ document.getElementById('send-modal').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeSendModal();
 });
 
-// Curse-type / activation mouseover tooltip (identical to public generator)
+// Curse-type tooltips: hover on desktop, tap/keyboard on touch devices.
 (function(){
   const tip = document.createElement('div');
   tip.className = 'ct-tooltip';
+  tip.setAttribute('role','tooltip');
   document.body.appendChild(tip);
-  document.addEventListener('mouseover', e => {
-    const el = e.target.closest('.curse-type-tip');
-    if (!el) return;
-    tip.textContent = el.dataset.tip;
+  let pinned = false;
+
+  function positionTip(x,y){
+    const rect = tip.getBoundingClientRect();
+    const left = Math.max(12, Math.min(window.innerWidth - rect.width - 12, x + 14));
+    const top = Math.max(12, Math.min(window.innerHeight - rect.height - 12, y + 14));
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function showTip(el,x,y){
+    tip.textContent = el.dataset.tip || '';
     tip.classList.add('visible');
+    positionTip(x,y);
+  }
+  function hideTip(){ tip.classList.remove('visible'); pinned = false; }
+
+  document.addEventListener('mouseover', e => {
+    if(pinned) return;
+    const el = e.target.closest('.curse-type-tip');
+    if(el) showTip(el,e.clientX,e.clientY);
   });
   document.addEventListener('mousemove', e => {
-    if (!tip.classList.contains('visible')) return;
-    const x = e.clientX + 14, y = e.clientY + 14;
-    const rect = tip.getBoundingClientRect();
-    tip.style.left = (x + 280 > window.innerWidth ? e.clientX - 294 : x) + 'px';
-    tip.style.top  = (y + rect.height > window.innerHeight ? e.clientY - rect.height - 8 : y) + 'px';
+    if(tip.classList.contains('visible') && !pinned) positionTip(e.clientX,e.clientY);
   });
   document.addEventListener('mouseout', e => {
-    if (!e.target.closest('.curse-type-tip')) return;
-    tip.classList.remove('visible');
+    if(!pinned && e.target.closest('.curse-type-tip')) hideTip();
+  });
+  document.addEventListener('click', e => {
+    const el = e.target.closest('.curse-type-tip');
+    if(el){
+      if(pinned){ hideTip(); return; }
+      pinned = true;
+      const rect = el.getBoundingClientRect();
+      showTip(el,e.clientX || rect.left,e.clientY || rect.bottom);
+    } else if(pinned){
+      hideTip();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    const el = e.target.closest?.('.curse-type-tip');
+    if(el && (e.key === 'Enter' || e.key === ' ')){
+      e.preventDefault();
+      el.click();
+    }
+    if(e.key === 'Escape') hideTip();
   });
 })();
 
