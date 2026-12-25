@@ -142,8 +142,9 @@
     currentPanel = name;
     $('readerTitle').textContent = panel.title;
     $('readerSubtitle').textContent = panel.subtitle;
-    $('readerExternal').hidden = name === 'chest';
-    if (name !== 'chest') $('readerExternal').href = panel.url;
+    const showFullPage = name === 'atlas';
+    $('readerExternal').hidden = !showFullPage;
+    if (showFullPage) $('readerExternal').href = panel.url;
     Object.values(panels).forEach(item => { $(item.view).hidden = item.view !== panel.view; });
     openScrim($('readerScrim'), $('readerClose'));
 
