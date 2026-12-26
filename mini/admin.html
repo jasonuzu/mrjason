@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <meta name="description" content="Create and share customized Sixfold Seal puzzle games.">
+  <title>Game Forge — Sixfold Seal</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/admin.css">
+</head>
+<body class="admin-body">
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="admin-shell">
+    <header class="topbar">
+      <a class="wordmark" href="./index.html" aria-label="Play Sixfold Seal">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 13V9a6 6 0 0 1 12 0v4M7 13h18v15H7zM16 18v5"/></svg>
+        <span>SIXFOLD <b>FORGE</b></span>
+      </a>
+      <a class="back-link" href="./index.html"><span>Play the relic</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg></a>
+    </header>
+
+    <main class="admin-main">
+      <section class="forge-intro">
+        <p class="overline">THE GAME FORGE</p>
+        <h1>Forge a new ritual.</h1>
+        <p>Shape the challenge, choose where winners go, and share a ready-to-play link. No accounts. No waiting.</p>
+      </section>
+
+      <section class="forge-layout">
+        <div class="forge-form-wrap">
+          <form id="gameForm" novalidate>
+            <div class="field full-field">
+              <label for="titleInput">Game title</label>
+              <input id="titleInput" name="title" type="text" maxlength="42" autocomplete="off" required>
+              <small>Used as the browser tab and blueprint name.</small>
+            </div>
+            <div class="field full-field">
+              <label for="destinationInput">Winner destination</label>
+              <input id="destinationInput" name="destination" type="url" inputmode="url" autocomplete="off" spellcheck="false" required aria-describedby="destinationHelp">
+              <small id="destinationHelp">Used only after victory. It is never shown on the game screen.</small>
+            </div>
+            <div class="field">
+              <label for="difficultyInput">Difficulty</label>
+              <select id="difficultyInput" name="difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+                <option value="difficult">Difficult</option>
+              </select>
+            </div>
+            <p class="form-error" id="formError" role="alert"></p>
+            <button class="primary-button forge-submit" type="submit"><span>CREATE SHARED GAME</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </form>
+
+          <section class="share-result" id="shareResult" aria-labelledby="shareTitle" hidden>
+            <div class="share-heading"><div><p class="overline">READY TO SEND</p><h2 id="shareTitle">Your game link is forged.</h2></div><span class="live-dot">LIVE</span></div>
+            <label class="sr-only" for="shareLink">Shared game link</label>
+            <div class="copy-row"><input id="shareLink" type="text" readonly><button id="copyBtn" type="button" aria-label="Copy shared game link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h10v12H9zM5 16V4h10v4"/></svg><span>Copy</span></button></div>
+            <div class="share-actions">
+              <a class="primary-button" id="openGameBtn" href="./index.html" target="_blank" rel="noopener"><span>TEST THE GAME</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg></a>
+              <button class="text-button" id="nativeShareBtn" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span>Share link</span></button>
+            </div>
+            <p class="share-note">The full game setup travels inside this link. Publish the site before sending links to other players.</p>
+          </section>
+        </div>
+
+        <aside class="forge-preview" aria-label="Live game preview">
+          <div class="preview-frame">
+            <div class="preview-glow" aria-hidden="true"></div>
+            <img src="./assets/uncovered.webp" alt="The exposed six-gem clockwork mechanism" draggable="false">
+            <span class="preview-rune rune-a">I</span><span class="preview-rune rune-b">IV</span><span class="preview-rune rune-c">VI</span>
+          </div>
+          <p class="overline">LIVE BLUEPRINT</p>
+          <h2 id="previewTitle">Sixfold Seal</h2>
+          <div class="preview-specs"><span id="previewDifficulty">MEDIUM</span><i></i><span>UNIQUE PATTERN</span></div>
+          <ol class="trial-list">
+            <li><span>I</span><div><strong>Breach</strong><small>Repeat the awakening runes.</small></div></li>
+            <li><span>II</span><div><strong>Attune</strong><small>Turn each collar toward its target.</small></div></li>
+            <li><span>III</span><div><strong>Restore</strong><small>Seal six sockets with moving light.</small></div></li>
+          </ol>
+        </aside>
+      </section>
+
+      <section class="recent-section" aria-labelledby="recentTitle">
+        <div class="recent-heading"><div><p class="overline">THIS BROWSER</p><h2 id="recentTitle">Recent blueprints</h2></div><button class="text-button" id="clearRecentBtn" type="button" hidden>Clear history</button></div>
+        <div id="recentList" class="recent-list"></div>
+        <p class="empty-recent" id="emptyRecent">Your forged games will appear here for quick copying. This history stays in the current browser; shared links work independently.</p>
+      </section>
+    </main>
+
+    <footer class="game-footer"><span>THREE TRIALS · ENDLESS BLUEPRINTS</span><span>LOCAL, INSTANT, SHAREABLE</span></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/admin.js"></script>
+</body>
+</html>

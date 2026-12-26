@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <meta name="description" content="An ancient three-stage lock puzzle. Breach the face, attune the mechanism, and restore the seal.">
+  <title>Sixfold Seal</title>
+  <link rel="preload" href="./assets/face.webp" as="image">
+  <link rel="preload" href="./assets/uncovered.webp" as="image">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="motes" id="motes" aria-hidden="true"></div>
+
+  <div class="game-shell" id="gameShell">
+    <header class="topbar">
+      <a class="wordmark" href="./index.html" aria-label="Sixfold Seal home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 13V9a6 6 0 0 1 12 0v4M7 13h18v15H7zM16 18v5"/></svg>
+        <span>SIXFOLD <b>SEAL</b></span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-button" id="pauseBtn" type="button" aria-label="Pause game" title="Pause (P)" disabled>
+          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <button class="icon-button" id="soundBtn" type="button" aria-label="Mute sound" title="Sound (M)">
+          <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h4l5 4V6l-5 4H5zM17 9c1.4 1.7 1.4 4.3 0 6M19.5 6.5c3 3 3 8 0 11"/></svg>
+          <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h4l5 4V6l-5 4H5zM17 9l5 6M22 9l-5 6"/></svg>
+        </button>
+        <button class="icon-button" id="restartBtn" type="button" aria-label="Restart game" title="Restart (R)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19 12a7 7 0 1 0-1.6 5.4"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="status-rail" aria-label="Game status">
+        <div class="phase-track" aria-label="Puzzle progress">
+          <div class="phase is-current" data-phase="1"><span>I</span><div><small>FIRST TRIAL</small><strong>BREACH</strong></div></div>
+          <i aria-hidden="true"></i>
+          <div class="phase" data-phase="2"><span>II</span><div><small>SECOND TRIAL</small><strong>ATTUNE</strong></div></div>
+          <i aria-hidden="true"></i>
+          <div class="phase" data-phase="3"><span>III</span><div><small>FINAL TRIAL</small><strong>RESTORE</strong></div></div>
+        </div>
+        <div class="counters">
+          <div><small>TIME</small><strong id="timeDisplay">05:00</strong></div>
+          <div><small>SCORE</small><strong id="scoreDisplay">1000</strong></div>
+        </div>
+      </section>
+
+      <section class="play-layout">
+        <aside class="brief-panel">
+          <p class="overline" id="stageOverline">TRIAL I · THE FACE</p>
+          <h1 id="stageTitle">Wake the runes</h1>
+          <p class="instruction" id="instruction">Watch the six sockets. Repeat their awakening sequence to release the face.</p>
+          <div class="rule-line"></div>
+          <div class="micro-status">
+            <span id="inputLabel">AWAITING THE RITUAL</span>
+            <strong id="inputProgress">—</strong>
+          </div>
+          <p class="stage-tip" id="stageTip">Number keys 1–6 also trigger the sockets.</p>
+          <button class="text-button" id="hintBtn" type="button" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-1 .8-1.5 1.5-1.5 2.5h-4c0-1-.5-1.7-1.5-2.5z"/></svg>
+            <span>Reveal a hint</span><b id="hintCount">3</b>
+          </button>
+        </aside>
+
+        <div class="lock-column">
+          <div class="lock-heading"><span id="difficultyLabel">STANDARD RITUAL</span><i></i><span id="mechanismLabel">DORMANT</span></div>
+          <div class="lock-tilt" id="lockTilt">
+          <div class="lock-stage" id="lockStage" aria-label="Interactive sixfold lock">
+            <div class="lock-aura" aria-hidden="true"></div>
+            <div class="steam-layer" id="steamLayer" aria-hidden="true">
+              <i style="--x:45%;--y:55%;--dx:-70px;--delay:0s"></i><i style="--x:55%;--y:55%;--dx:75px;--delay:.08s"></i>
+              <i style="--x:48%;--y:62%;--dx:-38px;--delay:.18s"></i><i style="--x:53%;--y:63%;--dx:48px;--delay:.25s"></i>
+              <i style="--x:38%;--y:47%;--dx:-60px;--delay:.12s"></i><i style="--x:63%;--y:47%;--dx:68px;--delay:.2s"></i>
+              <i style="--x:35%;--y:66%;--dx:-72px;--delay:.35s"></i><i style="--x:66%;--y:66%;--dx:72px;--delay:.3s"></i>
+              <i style="--x:47%;--y:43%;--dx:-28px;--delay:.42s"></i><i style="--x:54%;--y:43%;--dx:30px;--delay:.48s"></i>
+              <i style="--x:46%;--y:73%;--dx:-45px;--delay:.55s"></i><i style="--x:56%;--y:73%;--dx:50px;--delay:.6s"></i>
+            </div>
+            <div class="magic-burst" id="magicBurst" aria-hidden="true"><i></i><i></i><i></i><span>I</span><span>III</span><span>IV</span><span>VI</span></div>
+            <svg class="electric-web" id="electricWeb" viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M40 43 l2 2 1-3 3 4 2-1"/><path d="M56 44 l2 3 2-4 2 3 3-1"/><path d="M70 56 l-3 2 3 2-4 2 2 3"/>
+              <path d="M66 76 l-3-1 1-3-4 1-1-3"/><path d="M39 78 l2-3-3-1 3-3-2-2"/><path d="M30 60 l3-2-2-3 4-1-1-3"/>
+            </svg>
+            <svg class="energy-web" id="energyWeb" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="core-circuit outer" cx="50" cy="60" r="13"/><circle class="core-circuit inner" cx="50" cy="60" r="9"/>
+              <path data-line="0" d="M50 37 L50 60"/><path data-line="1" d="M67.7 48.5 L50 60"/><path data-line="2" d="M67.7 71.5 L50 60"/>
+              <path data-line="3" d="M50 83 L50 60"/><path data-line="4" d="M32.3 71.5 L50 60"/><path data-line="5" d="M32.3 48.5 L50 60"/>
+            </svg>
+            <div class="orbit-line" id="orbitLine" aria-hidden="true"></div>
+            <img class="lock-image uncovered" src="./assets/uncovered.webp" alt="Exposed clockwork lock with six colored gemstones" draggable="false">
+            <img class="lock-image face" id="faceImage" src="./assets/face.webp" alt="Ornate covered lock with six empty sockets" draggable="false">
+            <div class="hotspots" id="hotspots"></div>
+            <div class="orbit-trail" id="orbitTrail" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="orbit-spark" id="orbitSpark" aria-hidden="true"><i></i><b></b></div>
+            <div class="lock-flash" id="lockFlash" aria-hidden="true"></div>
+            <button class="keyhole-start" id="keyholeStart" type="button" aria-label="Start game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+          </div>
+          </div>
+          <div class="breach-progress" id="breachProgress" aria-label="Opening round progress"><i></i><i></i><i></i></div>
+          <div class="lock-caption"><span id="captionText">THE RELIC SLEEPS</span><span>1—6 TO INTERACT</span></div>
+        </div>
+
+        <aside class="charge-panel">
+          <p class="overline">RESONANCE</p>
+          <div class="charge-meter" id="chargeMeter" aria-label="Six resonance cells">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <div class="charge-copy"><strong id="chargeValue">0 / 6</strong><span id="chargeLabel">Sockets silent</span></div>
+          <div class="rule-line"></div>
+          <dl class="run-data">
+            <div><dt>Moves</dt><dd id="movesDisplay">0</dd></div>
+            <div><dt>Hints</dt><dd id="hintsDisplay">0</dd></div>
+            <div><dt>Streak</dt><dd id="streakDisplay">—</dd></div>
+          </dl>
+          <div class="event-log" id="eventLog" aria-live="polite">The mechanism is waiting.</div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="game-footer">
+      <span>AN INTERACTIVE CLOCKWORK RITUAL</span>
+      <a href="./admin.html">Open Game Forge</a>
+    </footer>
+  </div>
+
+  <div class="chapter-card" id="chapterCard" aria-hidden="true"><span id="chapterNumber">TRIAL II</span><strong id="chapterTitle">ATTUNE THE HEART</strong><i></i></div>
+
+  <div class="screen is-visible" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="gameTitle">
+    <div class="screen-vignette" aria-hidden="true"></div>
+    <div class="title-lock" aria-hidden="true"><img src="./assets/face.webp" alt=""></div>
+    <div class="screen-content title-content">
+      <p class="overline">THE CLOCKWORK RELIC</p>
+      <h1 id="gameTitle">Sixfold Seal</h1>
+      <p class="title-subtitle">Breach the face. Attune the heart.<br>Restore what was never meant to open.</p>
+      <button class="primary-button" id="startBtn" type="button"><span>BEGIN THE RITUAL</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg></button>
+      <div class="title-meta"><span>3 LINKED TRIALS</span><i></i><span id="titleTime">5 MINUTES</span><i></i><span>HEADPHONES RECOMMENDED</span></div>
+    </div>
+  </div>
+
+  <div class="screen" id="pauseScreen" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-hidden="true">
+    <div class="screen-content compact-content">
+      <p class="overline">THE MECHANISM RESTS</p>
+      <h2 id="pauseTitle">Ritual paused</h2>
+      <p>The countdown and the lock are holding their breath.</p>
+      <button class="primary-button" id="resumeBtn" type="button"><span>RESUME</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+      <button class="text-button centered" id="pauseRestartBtn" type="button">Restart from the beginning</button>
+    </div>
+  </div>
+
+  <div class="screen" id="resultScreen" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-hidden="true">
+    <div class="result-burst" aria-hidden="true"></div>
+    <div class="screen-content compact-content">
+      <p class="overline" id="resultOverline">THE SIXFOLD SEAL IS WHOLE</p>
+      <h2 id="resultTitle">The relic answers.</h2>
+      <p id="resultCopy">Every rune burns as one. The way beyond is opening.</p>
+      <div class="result-stats" id="resultStats">
+        <div><small>FINAL SCORE</small><strong id="finalScore">0</strong></div>
+        <div><small>TIME LEFT</small><strong id="finalTime">00:00</strong></div>
+        <div><small>MOVES</small><strong id="finalMoves">0</strong></div>
+      </div>
+      <button class="primary-button" id="resultPrimary" type="button"><span>CONTINUE</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg></button>
+      <p class="redirect-note" id="redirectNote">Continuing in 5 seconds…</p>
+      <button class="text-button centered" id="resultSecondary" type="button">Play again</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="final-whiteout" id="finalWhiteout" aria-hidden="true"></div>
+  <button class="standalone-sound" id="ambientSound" type="button" aria-label="Toggle sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4h4l5 4V6l-5 4H5zM17 9c1.4 1.7 1.4 4.3 0 6M19.5 6.5c3 3 3 8 0 11"/></svg></button>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
