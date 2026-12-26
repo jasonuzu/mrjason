@@ -20,23 +20,12 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 #infoBody,#tileMessageText{overflow-wrap:anywhere}
 #tileMessage{box-sizing:border-box;min-width:0!important;width:min(560px,calc(100% - 24px));max-width:calc(100% - 24px)!important;max-height:calc(100% - 88px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
 #tileMessageFooter{flex-wrap:wrap}
-.tile-nav-zone{position:absolute;display:flex;align-items:center;justify-content:center;z-index:25}
-.tile-nav-zone.north{top:56px;left:50%;width:120px;height:76px;transform:translateX(-50%)}
-.tile-nav-zone.south{bottom:64px;left:50%;width:120px;height:84px;transform:translateX(-50%)}
-.tile-nav-zone.west{top:50%;left:8px;width:72px;height:120px;transform:translateY(-50%)}
-.tile-nav-zone.east{top:50%;right:8px;width:72px;height:120px;transform:translateY(-50%)}
-.tile-nav-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid rgba(255,232,90,.42);border-radius:8px;background:rgba(15,23,42,.94);color:#ffe85a;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s,border-color .16s,background .16s}
+.tile-nav-zone{position:absolute;width:44px;height:44px;z-index:25;pointer-events:none}
+.tile-nav-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid rgba(255,232,90,.42);border-radius:8px;background:rgba(7,12,22,.96);color:#ffe85a;cursor:pointer;opacity:1;pointer-events:auto;transition:border-color .16s,background .16s,opacity .16s}
 .tile-nav-button svg{width:22px;height:22px}
-.tile-nav-zone:hover .tile-nav-button,.tile-nav-zone:focus-within .tile-nav-button,.tile-nav-button:focus-visible{opacity:1;pointer-events:auto}
 .tile-nav-button:hover{border-color:#ffe85a;background:rgba(40,55,80,.96)}
 .tile-nav-button:focus-visible{outline:2px solid #ffe85a;outline-offset:3px}
-.tile-nav-button:disabled{opacity:0!important;pointer-events:none!important}
-@media(max-width:600px),(hover:none),(pointer:coarse){
-  .tile-nav-zone{pointer-events:none}
-  .tile-nav-button{opacity:1;pointer-events:auto}
-  .tile-nav-zone.north{top:118px}
-  .tile-nav-zone.south{bottom:96px}
-}
+.tile-nav-button:disabled{opacity:.28;pointer-events:none;cursor:default}
 @media(max-width:600px){
   #clock{max-width:calc(100vw - 92px);padding:7px 9px!important}
   #dateLine,#timeLine{font-size:12px!important;line-height:1.3}
@@ -9411,6 +9400,30 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     }
   }
 
+  function tileFitLayout(W,H,zoom=1){
+    // Reserve real space around the fitted tile for all four 44px buttons.
+    // The same fit rectangle drives drawing, wheel zoom and pinch zoom.
+    const compact = W <= 600;
+    const gutterX = Math.max(0,Math.min(52,(W-160)/2));
+    const topReserve = compact ? 164 : 96;
+    const bottomReserve = compact ? 124 : 60;
+    const availW = Math.max(1,W-gutterX*2);
+    const availH = Math.max(1,H-topReserve-bottomReserve);
+    const fitSide = Math.max(1,Math.min(availW,availH));
+    const fitX = (W-fitSide)/2;
+    const fitY = topReserve+(availH-fitSide)/2;
+    const side = fitSide*zoom;
+    return {
+      u:fitSide/SUB_GRID*zoom,
+      originX:fitX+(fitSide-side)/2,
+      originY:fitY+(fitSide-side)/2,
+      gutterX,
+      topReserve,
+      bottomReserve
+    };
+  }
+  function tileBaseUnit(W,H){ return tileFitLayout(W,H).u; }
+
   // ---- Main tile-detail render ----
   function drawTileDetail(){
     if(!tileView.open) return;
@@ -9426,14 +9439,14 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
       tileCtx.imageSmoothingEnabled = false;
     }
     const c = tileCtx;
-    // Base fit: the tile fills the smaller viewport dimension, minus a small
-    // margin for the header. Zoom multiplies that; pan shifts it.
-    const avail = Math.min(W, H - 56);
-    const baseU = avail / SUB_GRID;
-    const u = baseU * tileView.zoom;
-    const originX = (W - u*SUB_GRID)/2 + tileView.panX;
-    const originY = (H - u*SUB_GRID)/2 + 8 + tileView.panY;
+    // Base fit leaves room for navigation beside the black tile boundary.
+    // Zoom multiplies that fit; pan shifts it.
+    const fit = tileFitLayout(W,H,tileView.zoom);
+    const u = fit.u;
+    const originX = fit.originX + tileView.panX;
+    const originY = fit.originY + tileView.panY;
     tileView.originX = originX; tileView.originY = originY; tileView.u = u;
+    positionTileNavButtons(W,H);
 
     const t  = tiles[tileView.ty*WORLD_W + tileView.tx];
     const recipe = TERRAIN_RECIPES[t] || TERRAIN_RECIPES[4];
@@ -9443,11 +9456,23 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     c.fillStyle = '#070c16';
     c.fillRect(0,0,W,H);
 
+    // Keep a permanent black navigation frame, even when the tile is zoomed
+    // or panned beyond the viewport. Nothing drawn on the map can enter the
+    // arrow gutters around this clipping rectangle.
+    const clipLeft = fit.gutterX;
+    const clipTop = fit.topReserve;
+    const clipRight = W-fit.gutterX;
+    const clipBottom = H-fit.bottomReserve;
+    c.save();
+    c.beginPath();
+    c.rect(clipLeft,clipTop,Math.max(0,clipRight-clipLeft),Math.max(0,clipBottom-clipTop));
+    c.clip();
+
     // Visible sub-cell range — culling matters a lot at 64x64 with zoom.
-    const cx0 = Math.max(0, Math.floor((0 - originX) / u));
-    const cx1 = Math.min(SUB_GRID, Math.ceil((W - originX) / u));
-    const cy0 = Math.max(0, Math.floor((0 - originY) / u));
-    const cy1 = Math.min(SUB_GRID, Math.ceil((H - originY) / u));
+    const cx0 = Math.max(0, Math.floor((clipLeft - originX) / u));
+    const cx1 = Math.min(SUB_GRID, Math.ceil((clipRight - originX) / u));
+    const cy0 = Math.max(0, Math.floor((clipTop - originY) / u));
+    const cy1 = Math.min(SUB_GRID, Math.ceil((clipBottom - originY) / u));
 
     // ---- 1. Ground layer ----
     for(let sy=cy0; sy<cy1; sy++){
@@ -9753,6 +9778,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     c.strokeStyle = 'rgba(255,232,90,0.35)';
     c.lineWidth = 2;
     c.strokeRect(originX-1, originY-1, u*SUB_GRID+2, u*SUB_GRID+2);
+    c.restore();
   }
 
   // Weather / season particle overlay inside the tile scene
@@ -9894,6 +9920,35 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 
   // ---- Open / close ----
   let tileNavBusy = false;
+  function positionTileNavButtons(W,H){
+    if(!tileView.u) return;
+    const headerBottom = W <= 600 ? 112 : 44;
+    const footer = document.getElementById('tileFooter');
+    const footerTop = footer.offsetTop || H-10;
+    const frame = tileFitLayout(W,H);
+    const clipBottom = H-frame.bottomReserve;
+    // Fixed chrome: these coordinates depend only on the viewport, never on
+    // the tile's origin, zoom or pan. Each button stays in the outer black
+    // frame while the visible map moves independently inside its clip area.
+    const centerX = Math.max(8,Math.min(W-52,W/2-22));
+    const centerY = Math.max(headerBottom+8,Math.min(footerTop-52,(frame.topReserve+clipBottom)/2-22));
+    const positions = {
+      north:[centerX,Math.max(headerBottom,frame.topReserve-52)],
+      south:[centerX,Math.min(H-44,clipBottom+8)],
+      west:[Math.max(0,frame.gutterX-52),centerY],
+      east:[Math.min(W-44,W-frame.gutterX+8),centerY]
+    };
+    for(const direction of Object.keys(positions)){
+      const zone = document.querySelector(`.tile-nav-zone.${direction}`);
+      if(!zone) continue;
+      const [x,y] = positions[direction].map(Math.round);
+      zone.style.left = `${x}px`;
+      zone.style.top = `${y}px`;
+      zone.style.right = 'auto';
+      zone.style.bottom = 'auto';
+      zone.style.transform = 'none';
+    }
+  }
   function updateTileNavButtons(){
     document.querySelectorAll('.tile-nav-button').forEach(button=>{
       const dx = Number(button.dataset.tileDx), dy = Number(button.dataset.tileDy);
@@ -9930,6 +9985,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     button.addEventListener('pointerdown',e=>e.stopPropagation());
     button.addEventListener('click',e=>{
       e.stopPropagation();
+      button.blur();
       navigateTileBy(Number(button.dataset.tileDx),Number(button.dataset.tileDy));
     });
   });
@@ -10192,6 +10248,9 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   function tileCanvasToSub(clientX, clientY){
     const r = tileCv.getBoundingClientRect();
     const px = clientX - r.left, py = clientY - r.top;
+    const frame = tileFitLayout(r.width,r.height);
+    if(px < frame.gutterX || px > r.width-frame.gutterX ||
+       py < frame.topReserve || py > r.height-frame.bottomReserve) return null;
     const sx = Math.floor((px - tileView.originX) / tileView.u);
     const sy = Math.floor((py - tileView.originY) / tileView.u);
     if(sx < 0 || sx >= SUB_GRID || sy < 0 || sy >= SUB_GRID) return null;
@@ -10352,10 +10411,10 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
       const distance = Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
       const pinch = tileGesture.pinch;
       tileView.zoom = Math.max(1,Math.min(14,pinch.zoom*(distance/pinch.distance)));
-      const baseU = Math.min(r.width,r.height-56)/SUB_GRID;
-      const u2 = baseU*tileView.zoom;
-      tileView.panX = mx - pinch.worldX*u2 - (r.width-u2*SUB_GRID)/2;
-      tileView.panY = my - pinch.worldY*u2 - (r.height-u2*SUB_GRID)/2 - 8;
+      const fit = tileFitLayout(r.width,r.height,tileView.zoom);
+      const u2 = fit.u;
+      tileView.panX = mx - pinch.worldX*u2 - fit.originX;
+      tileView.panY = my - pinch.worldY*u2 - fit.originY;
       clampTilePan();
       updateTileZoomLabel();
       return true;
@@ -10627,10 +10686,10 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     const nextZoom = Math.max(1,Math.min(14,tileView.zoom*factor));
     if(nextZoom === tileView.zoom) return;
     tileView.zoom = nextZoom;
-    const baseU = Math.min(r.width,r.height-56)/SUB_GRID;
-    const u2 = baseU*tileView.zoom;
-    const ox2 = (r.width-u2*SUB_GRID)/2+tileView.panX;
-    const oy2 = (r.height-u2*SUB_GRID)/2+8+tileView.panY;
+    const fit = tileFitLayout(r.width,r.height,nextZoom);
+    const u2 = fit.u;
+    const ox2 = fit.originX+tileView.panX;
+    const oy2 = fit.originY+tileView.panY;
     tileView.panX += mx-(ox2+beforeX*u2);
     tileView.panY += my-(oy2+beforeY*u2);
     clampTilePan();
@@ -10648,7 +10707,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   function clampTilePan(){
     const r = tileCv.getBoundingClientRect();
     const W = r.width, H = r.height;
-    const baseU = Math.min(W, H - 56) / SUB_GRID;
+    const baseU = tileBaseUnit(W,H);
     const u = baseU * tileView.zoom;
     const side = u * SUB_GRID;
     const maxPanX = Math.max(0, (side - W)/2 + W*0.35);
