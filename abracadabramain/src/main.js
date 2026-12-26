@@ -5,7 +5,7 @@
   const ORIGIN = 'https://jasonuzu.github.io';
   const ROOT = `${ORIGIN}/mrjason/abracadabramain/`;
   const URLS = {
-    atlas: `${ROOT}world-public.html?v=11`,
+    atlas: `${ROOT}world-public.html?v=12`,
     chronicles: `${ROOT}index.html#chronicles`,
     chest: `${ROOT}chest.html`
   };

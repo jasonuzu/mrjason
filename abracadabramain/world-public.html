@@ -20,6 +20,23 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 #infoBody,#tileMessageText{overflow-wrap:anywhere}
 #tileMessage{box-sizing:border-box;min-width:0!important;width:min(560px,calc(100% - 24px));max-width:calc(100% - 24px)!important;max-height:calc(100% - 88px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,232,90,.35) transparent}
 #tileMessageFooter{flex-wrap:wrap}
+.tile-nav-zone{position:absolute;display:flex;align-items:center;justify-content:center;z-index:25}
+.tile-nav-zone.north{top:56px;left:50%;width:120px;height:76px;transform:translateX(-50%)}
+.tile-nav-zone.south{bottom:64px;left:50%;width:120px;height:84px;transform:translateX(-50%)}
+.tile-nav-zone.west{top:50%;left:8px;width:72px;height:120px;transform:translateY(-50%)}
+.tile-nav-zone.east{top:50%;right:8px;width:72px;height:120px;transform:translateY(-50%)}
+.tile-nav-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid rgba(255,232,90,.42);border-radius:8px;background:rgba(15,23,42,.94);color:#ffe85a;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s,border-color .16s,background .16s}
+.tile-nav-button svg{width:22px;height:22px}
+.tile-nav-zone:hover .tile-nav-button,.tile-nav-zone:focus-within .tile-nav-button,.tile-nav-button:focus-visible{opacity:1;pointer-events:auto}
+.tile-nav-button:hover{border-color:#ffe85a;background:rgba(40,55,80,.96)}
+.tile-nav-button:focus-visible{outline:2px solid #ffe85a;outline-offset:3px}
+.tile-nav-button:disabled{opacity:0!important;pointer-events:none!important}
+@media(max-width:600px),(hover:none),(pointer:coarse){
+  .tile-nav-zone{pointer-events:none}
+  .tile-nav-button{opacity:1;pointer-events:auto}
+  .tile-nav-zone.north{top:118px}
+  .tile-nav-zone.south{bottom:96px}
+}
 @media(max-width:600px){
   #clock{max-width:calc(100vw - 92px);padding:7px 9px!important}
   #dateLine,#timeLine{font-size:12px!important;line-height:1.3}
@@ -74,6 +91,11 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
 
     <!-- Footer info -->
     <div id="tileFooter" style="position:absolute;bottom:10px;right:10px;background:rgba(15,23,42,0.88);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 12px;font-size:11px;color:#cdd5e0;z-index:3;line-height:1.5;"></div>
+
+    <div class="tile-nav-zone north"><button class="tile-nav-button" type="button" data-tile-dx="0" data-tile-dy="-1" aria-label="Go to north tile" title="North tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+    <div class="tile-nav-zone west"><button class="tile-nav-button" type="button" data-tile-dx="-1" data-tile-dy="0" aria-label="Go to west tile" title="West tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div>
+    <div class="tile-nav-zone east"><button class="tile-nav-button" type="button" data-tile-dx="1" data-tile-dy="0" aria-label="Go to east tile" title="East tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+    <div class="tile-nav-zone south"><button class="tile-nav-button" type="button" data-tile-dx="0" data-tile-dy="1" aria-label="Go to south tile" title="South tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button></div>
 
     <!-- ============ SPRITE EDITOR ============ -->
     
@@ -9871,6 +9893,47 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
   }
 
   // ---- Open / close ----
+  let tileNavBusy = false;
+  function updateTileNavButtons(){
+    document.querySelectorAll('.tile-nav-button').forEach(button=>{
+      const dx = Number(button.dataset.tileDx), dy = Number(button.dataset.tileDy);
+      const nx = tileView.tx + dx, ny = tileView.ty + dy;
+      const outside = nx < 0 || nx >= WORLD_W || ny < 0 || ny >= WORLD_H;
+      button.disabled = outside || tileNavBusy;
+      const direction = dy < 0 ? 'north' : dy > 0 ? 'south' : dx < 0 ? 'west' : 'east';
+      button.title = outside ? `No tile ${direction} of here` : `Go ${direction} to tile (${nx}, ${ny})`;
+      button.setAttribute('aria-label',button.title);
+    });
+  }
+  async function navigateTileBy(dx,dy){
+    if(tileNavBusy) return;
+    const nx = tileView.tx + dx, ny = tileView.ty + dy;
+    if(nx < 0 || nx >= WORLD_W || ny < 0 || ny >= WORLD_H) return;
+    if(tileView.dirty && isLoggedIn){
+      if(!confirm('You have unsaved changes to this tile. Leave anyway?')) return;
+    }
+    if(!isLoggedIn && layers.fog && isFogged(nx,ny)){
+      showTileMessage({msg:'The neighbouring tile is still shrouded. Lift its fog from the main map to travel there.'});
+      return;
+    }
+    tileNavBusy = true;
+    updateTileNavButtons();
+    try {
+      closeTileDetail();
+      await openTileDetail(nx,ny);
+    } finally {
+      tileNavBusy = false;
+      updateTileNavButtons();
+    }
+  }
+  document.querySelectorAll('.tile-nav-button').forEach(button=>{
+    button.addEventListener('pointerdown',e=>e.stopPropagation());
+    button.addEventListener('click',e=>{
+      e.stopPropagation();
+      navigateTileBy(Number(button.dataset.tileDx),Number(button.dataset.tileDy));
+    });
+  });
+
   async function openTileDetail(tx, ty){
     if(!isLoggedIn && layers.fog && isFogged(tx, ty)) return;   // still shrouded
     tileView.open = true;
@@ -9930,6 +9993,7 @@ html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#
     document.getElementById('tileMessage').style.display = 'none';
     updateStorageReadout();
     updateTileZoomLabel();
+    updateTileNavButtons();
     startTileLoop();
   }
 
