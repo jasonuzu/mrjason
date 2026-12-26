@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>if(/[?&]story=/.test(location.search))document.documentElement.className+=" viewer";</script>
+<title>PIXELTALE</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://mhlwfevnjpezaaocbwwr.supabase.co" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Press Start 2P','Courier New',monospace;color:#e8e8f2;background:#0a0a13}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#101020;border-bottom:4px solid #30304e;flex-wrap:wrap}
+h1{font-size:14px;color:#ffcc33;letter-spacing:2px}
+.hspace{flex:1}
+.btn{font-family:inherit;font-size:7px;padding:8px 10px;background:#24243c;color:#fff;border:0;cursor:pointer;letter-spacing:1px}
+.btn:hover{background:#2d2d4c}
+.btn.gold{background:#6e5510;color:#ffe9a0}.btn.cyan{background:#1a4a5e;color:#cff}
+.btn.green{background:#1a4a2e;color:#cfc}.btn.purple{background:#4a2a5e;color:#ecf}
+.btn.red{background:#5e1a2a;color:#fcc}.btn.orange{background:#5e3a1a;color:#fed}
+.btn.big{font-size:9px;padding:11px 14px}.btn.mini{font-size:6px;padding:6px 8px}
+main{display:grid;grid-template-columns:1fr 400px;gap:18px;padding:18px;max-width:1560px;margin:0 auto}
+#stageCol{display:flex;flex-direction:column;gap:10px}
+.pbox{background:#13131f;border:3px solid #30304e;box-shadow:0 0 0 3px #05050c}
+#statusBar{font-size:7px;color:#9a9ac0;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#progress{display:none;color:#ffcc33;border:1px solid #ffcc33;padding:2px 6px}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden;cursor:pointer}
+#bgCanvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+/* Animated backgrounds render as a real element. A canvas only ever holds
+   one frame of a GIF, so anything drawn there is frozen by definition. */
+#bgImage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#bgImage.on{display:block}
+#bgImage.px{image-rendering:pixelated}
+#lightFx{position:absolute;inset:0;pointer-events:none;z-index:3}
+#scanFx{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:.5;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px)}
+.fx-night{background:rgba(16,26,120,.42)}.fx-dusk{background:rgba(255,110,30,.22)}
+.fx-candle{background:rgba(255,150,50,.16);animation:candle 2.1s steps(10) infinite}
+.fx-storm{background:rgba(6,10,30,.5);animation:storm 6.5s linear infinite}
+@keyframes candle{0%,100%{opacity:.7}22%{opacity:1}47%{opacity:.55}71%{opacity:.95}86%{opacity:.8}}
+@keyframes storm{0%,86%,93%,100%{background:rgba(6,10,30,.5)}88%{background:rgba(225,238,255,.55)}89.5%{background:rgba(6,10,30,.5)}91%{background:rgba(225,238,255,.4)}}
+#sceneUI{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:3%}
+#picWindow{display:none;background:#05050f;padding:3px;margin-bottom:14px}
+#picWindow.show{display:block}
+#storyPic{display:block;height:200px;max-width:500px;image-rendering:pixelated;background:#111}
+#dialogWrap{width:86%;background:#05050f;padding:3px}
+#dialogInner{background:#10102c;padding:14px 16px;min-height:6em;font-size:16px;line-height:2;text-shadow:2px 2px 0 #000}
+#cursor{margin-left:5px;animation:blink .85s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#titleCard{position:absolute;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10%}
+#titleCard.show{display:flex}
+#titleText{font-size:28px;line-height:1.6;text-shadow:4px 4px 0 #000;margin-bottom:20px}
+#titleSub{font-size:12px;opacity:.8;text-shadow:2px 2px 0 #000}
+#dialoguePanel{position:absolute;inset:0;z-index:7;display:none;flex-direction:column;justify-content:center;gap:16px;padding:30px 40px}
+#dialoguePanel.show{display:flex}
+.dlg-row{display:flex;gap:16px;padding:16px;background:rgba(8,8,20,.85);border:3px solid rgba(255,255,255,.12)}
+.dlg-portrait-frame{width:90px;height:90px;background:#0a0a18;border:3px solid #e8e8f4;padding:2px}
+.dlg-portrait{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.dlg-portrait-frame.empty{border-style:dashed;border-color:#444}
+.dlg-content{flex:1}
+.dlg-name{font-size:11px;letter-spacing:2px;margin-bottom:8px;text-shadow:2px 2px 0 #000;text-transform:uppercase}
+.dlg-text{font-size:14px;line-height:2;text-shadow:2px 2px 0 rgba(0,0,0,.9)}
+#interactivePanel{position:absolute;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;padding:3%}
+#interactivePanel.show{display:flex}
+#interactiveImgWrap{position:relative;max-width:100%;max-height:75%;border:3px solid #05050f;background:#000;line-height:0}
+#interactiveImg{display:block;max-width:100%;max-height:45vh;image-rendering:pixelated}
+.hotspot{position:absolute;border:2px solid transparent;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.hotspot:hover{border-color:#ffcc33;box-shadow:0 0 12px rgba(255,204,51,.5)}
+.hotspot-label{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);background:#000;border:2px solid #ffcc33;color:#ffcc33;padding:4px 8px;font-size:10px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;text-shadow:1px 1px 0 #000}
+.hotspot:hover .hotspot-label{opacity:1}
+body.playing .hotspot{border:none!important;box-shadow:none!important;background:transparent!important}
+body.playing .hotspot:hover{border:none!important;box-shadow:none!important;background:transparent!important}
+body.playing .hotspot-label{display:none!important}
+body.playing .hotspot:hover .hotspot-label{display:none!important}
+#interactiveButtons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center}
+.interact-btn{font-family:inherit;font-size:12px;padding:10px 16px;background:#10102c;color:#fff;border:3px solid #ffcc33;cursor:pointer;text-shadow:2px 2px 0 #000;box-shadow:4px 4px 0 rgba(0,0,0,.5)}
+.interact-btn:hover{background:#1a1a3a}
+#endCard{position:absolute;inset:0;z-index:7;display:none;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:rgba(0,0,0,.6);color:#ffcc33;font-size:32px;text-shadow:3px 3px 0 #000}
+#endCard.show{display:flex}
+#playHint{position:absolute;right:10px;bottom:8px;z-index:6;display:none;font-size:10px;color:rgba(255,255,255,.55)}
+body.playing #playHint{display:block}body.playing #editor{display:none}body.playing main{grid-template-columns:1fr}
+#transOverlay{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+#transFade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .8s ease-in-out}
+#transSlide{position:absolute;inset:0;background:#000;transform:translateX(-100%);transition:transform .7s}
+#transIris{position:absolute;inset:0;background:#000;clip-path:circle(0% at 50% 50%);transition:clip-path .9s}
+.trans-fade-out #transFade{opacity:1}.trans-slide-out #transSlide{transform:translateX(0)}.trans-iris-out #transIris{clip-path:circle(150% at 50% 50%)}
+.trans-fade-in #transFade{opacity:0!important}.trans-slide-in #transSlide{transform:translateX(100%)!important}.trans-iris-in #transIris{clip-path:circle(150% at 50% 50%)!important}
+#editor{padding:14px;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 120px);overflow-y:auto}
+.sec{border:2px solid #30304e;background:#0e0e1a;padding:12px}
+.sec h2{font-size:8px;color:#ffcc33;letter-spacing:1px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.lbl{font-size:7px;color:#aab}.val{font-size:8px;color:#6fe3ff;min-width:14px}
+.note{font-size:6px;color:#66668c;line-height:1.8;margin-top:8px}
+#bgGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.bgCard{border:3px solid #30304e;cursor:pointer;background:#000;padding:0;font-family:inherit;color:#aab}
+.bgCard canvas{display:block;width:100%;image-rendering:pixelated}
+.bgCard span{display:block;font-size:5px;padding:3px;text-align:center;background:#101020}
+.bgCard.sel{border-color:#ffcc33}
+#lineList{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.line{border:2px solid #30304e;background:#101020;padding:8px;cursor:pointer;transition:border-color .15s}
+.line:hover{border-color:#55558a}
+.line.selected{border-color:#6fe3ff;box-shadow:0 0 8px rgba(111,227,255,.3)}
+.line.title-type{border-color:#ffcc33;background:#1a1510}
+.line.dialogue-type{border-color:#7dee6a;background:#0f1a12}
+.line.interactive-type{border-color:#ff9040;background:#1a120a}
+.line.line-hidden{opacity:.5}
+.line.line-hidden:hover{opacity:.8}
+.line-top{display:flex;align-items:center;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+.lnum{font-size:8px;color:#ffcc33;min-width:18px}
+.lid{font-size:6px;color:#8888aa;padding:1px 4px;background:#050510;border:1px solid #30304e}
+.ltype{font-size:6px;padding:2px 4px;border:1px solid;margin-right:auto}
+.ltype.t-text{color:#6fe3ff;border-color:#6fe3ff}.ltype.t-title{color:#ffcc33;border-color:#ffcc33}
+.ltype.t-dialogue{color:#7dee6a;border-color:#7dee6a}.ltype.t-interactive{color:#ff9040;border-color:#ff9040}
+.line select{font-family:inherit;font-size:6px;background:#181830;color:#ddd;border:2px solid #30304e;padding:3px;max-width:120px}
+.spacer{flex:1}
+.ibtn{font-family:inherit;font-size:7px;width:22px;height:22px;background:#24243c;color:#fff;border:0;cursor:pointer}
+.ibtn:hover{background:#33335a}.ibtn.del:hover{background:#5e2434}
+.line textarea{width:100%;font-family:inherit;font-size:8px;line-height:1.8;background:#0b0b16;color:#fff;border:2px solid #30304e;padding:6px;min-height:40px;cursor:text}
+.line input[type=text]{font-family:inherit;font-size:7px;background:#0b0b16;color:#fff;border:2px solid #30304e;padding:3px}
+.dlg-fields{display:flex;flex-direction:column;gap:4px;margin-top:4px;padding:6px;background:#0a120e;border:1px dashed #7dee6a}
+.dlg-field{display:flex;align-items:center;gap:5px}
+.dlg-field label{font-size:6px;color:#7dee6a;min-width:50px}
+.int-fields{margin-top:6px;padding:8px;background:#1a120a;border:1px dashed #ff9040}
+.int-fields h3{font-size:7px;color:#ff9040;margin-bottom:6px}
+.int-draw-area{position:relative;width:100%;margin:6px 0;border:2px solid #30304e;background:#000;cursor:crosshair;min-height:100px;overflow:hidden}
+.int-draw-area img{display:block;width:100%;image-rendering:pixelated;pointer-events:none;user-select:none}
+.int-draw-area .no-img{display:flex;align-items:center;justify-content:center;min-height:100px;font-size:6px;color:#66668c;text-align:center;padding:10px;cursor:default}
+.int-draw-rect{position:absolute;border:2px dashed #6fe3ff;background:rgba(111,227,255,.2);pointer-events:none}
+.int-hotspot-item{display:flex;align-items:center;gap:4px;padding:4px;background:#0a0805;border:1px solid #30304e;font-size:6px;margin-bottom:4px}
+.int-hotspot-item .hs-color{width:14px;height:14px;border:1px solid #000;flex-shrink:0}
+.int-hotspot-item .hs-name{flex:1;color:#e8e8f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.int-hotspot-item .hs-target{color:#6fe3ff;font-size:5px;flex-shrink:0}
+.int-hotspot-item button{font-family:inherit;font-size:6px;padding:3px 5px;background:#24243c;color:#fff;border:0;cursor:pointer;flex-shrink:0}
+.int-hotspot-item button.del:hover{background:#5e2434}
+.int-btn-item{display:flex;align-items:center;gap:4px;padding:4px;background:#0a0805;border:1px solid #30304e;font-size:6px;margin-bottom:4px}
+.int-btn-item .bn-name{flex:1;color:#e8e8f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.int-btn-item .bn-target{color:#6fe3ff;font-size:5px}
+.int-btn-item button{font-family:inherit;font-size:6px;padding:3px 5px;background:#24243c;color:#fff;border:0;cursor:pointer}
+.int-btn-item button.del:hover{background:#5e2434}
+.fxbtn{font-family:inherit;font-size:6px;padding:7px 8px;background:#1c1c30;color:#bbc;border:2px solid #30304e;cursor:pointer}
+.fxbtn:hover{border-color:#55558a}.fxbtn.on{background:#41325e;border-color:#ffcc33;color:#ffe9a0}
+#imgGrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.thumb{border:3px solid #30304e;background:#000;width:72px}
+.thumb img{display:block;width:100%;height:48px;object-fit:cover}
+.tname{font-size:5px;padding:3px 2px;text-align:center;color:#aab;white-space:nowrap;overflow:hidden}
+.tsize{font-size:5px;padding:0 2px 2px;text-align:center;color:#55558a}
+.tsaved{color:#7dee6a;margin-right:3px}
+.tbtns{display:flex;gap:2px;padding:0 3px 3px}
+.tbtns button{flex:1;font-family:inherit;font-size:5px;padding:3px 0;background:#22223a;color:#fff;border:0;cursor:pointer}
+.tbtns button:hover{background:#31425e}.tbtns button.del:hover{background:#5e2434}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000;border:3px solid #ffcc33;color:#ffcc33;padding:10px 14px;font-size:8px;display:none;z-index:99}
+input[type=range]{accent-color:#ffcc33}
+.chk{font-size:7px;color:#aab;display:flex;align-items:center;gap:5px;cursor:pointer}
+.chk input{accent-color:#ffcc33}
+.line input[type=color]{width:28px;height:22px;border:2px solid #30304e;background:#000;cursor:pointer}
+.modal{display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.85);align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:#0e0e1a;border:4px solid #ffcc33;max-width:540px;width:100%;max-height:85vh;overflow-y:auto;padding:20px}
+.modal-box h2{font-size:12px;color:#ffcc33;margin-bottom:14px}
+.modal-input{width:100%;font-family:inherit;font-size:8px;background:#050510;color:#fff;border:2px solid #30304e;padding:8px;margin-bottom:10px}
+.modal-select{width:100%;font-family:inherit;font-size:8px;background:#050510;color:#fff;border:2px solid #30304e;padding:8px;margin-bottom:10px}
+.modal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.modal-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.modal-row label{font-size:7px;color:#aab;min-width:80px}
+.modal-row input[type=color]{width:36px;height:28px;border:2px solid #30304e;background:#000;cursor:pointer}
+.story-item{border:2px solid #30304e;background:#101020;padding:10px;margin-bottom:8px}
+.story-title{font-size:9px;color:#6fe3ff;margin-bottom:4px}
+.story-meta{font-size:6px;color:#66668c;margin-bottom:8px}.story-meta .views{color:#ffcc33}
+.story-actions{display:flex;gap:6px;flex-wrap:wrap}
+.empty-msg{font-size:8px;color:#55558a;text-align:center;padding:20px}
+.login-badge{font-size:6px;color:#7dee6a;padding:4px 6px;border:1px solid #7dee6a}
+.btn:focus-visible,.ibtn:focus-visible,.bgCard:focus-visible,.interact-btn:focus-visible{outline:3px solid #6fe3ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#scanFx,#cursor,.fx-candle,.fx-storm{animation:none!important}
+#transFade,#transSlide,#transIris{transition-duration:.01ms!important}}
+
+/* ---- shared-link viewer: stage only, on black ---- */
+html.viewer{background:#000}
+html.viewer body{background:#000;overflow:hidden;height:100%}
+html.viewer header,html.viewer #editor,html.viewer #statusBar,html.viewer #toast{display:none!important}
+html.viewer main{display:block;padding:0;margin:0;max-width:none;height:100vh;gap:0}
+html.viewer #stageCol{height:100vh;gap:0;justify-content:center}
+html.viewer #stage{width:min(100vw,calc(100vh*16/9));height:min(56.25vw,100vh);aspect-ratio:16/9;border:0;box-shadow:none;margin:0 auto}
+html.viewer #playHint{animation:hintfade .8s ease-in 6s forwards}
+@keyframes hintfade{to{opacity:0}}
+#viewerGate{position:fixed;inset:0;z-index:400;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s ease-out}
+html.viewer #viewerGate{display:flex}
+#viewerGate.gone{opacity:0;pointer-events:none}
+#gateMsg{font-size:8px;color:#3a3a52;letter-spacing:3px}
+#gateBtn{display:none;font-family:inherit;font-size:14px;padding:16px 26px;background:#10102c;color:#ffcc33;border:3px solid #ffcc33;cursor:pointer;letter-spacing:2px;text-shadow:2px 2px 0 #000;box-shadow:5px 5px 0 rgba(0,0,0,.6)}
+#gateBtn:hover{background:#1a1a3a}
+#gateBtn.show{display:block}
+#blackout{position:fixed;inset:0;z-index:600;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s ease-in}
+#blackout.show{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#viewerGate,#blackout{transition-duration:.01ms!important}html.viewer #playHint{animation:none}}
+
+/* ---- responsive story playback and editor ---- */
+#stageCol,#editor,.dlg-row,.dlg-content,#titleText,#titleSub,#dialogWrap{min-width:0}
+#titleText,#titleSub,#dialogInner,.dlg-name,.dlg-text,.interact-btn,#gateMsg{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+#dialogWrap{max-width:100%}
+#storyPic{display:block;width:auto;height:clamp(72px,24vh,200px);max-width:100%;object-fit:contain}
+#dialogInner{padding:clamp(8px,1.4vw,16px);font-size:clamp(10px,1.5vw,16px);line-height:1.7}
+#titleText{font-size:clamp(18px,2.2vw,28px);line-height:1.45;margin-bottom:clamp(10px,1.5vw,20px)}
+#titleSub{font-size:clamp(10px,1.1vw,12px);line-height:1.7}
+#dialoguePanel{gap:clamp(8px,1.5vw,16px);padding:clamp(10px,3vw,40px);overflow-x:hidden}
+.dlg-row{gap:clamp(8px,1.4vw,16px);padding:clamp(8px,1.4vw,16px)}
+.dlg-portrait-frame{width:clamp(48px,8vw,90px);height:clamp(48px,8vw,90px);flex:0 0 auto}
+.dlg-name{font-size:clamp(9px,1vw,11px);letter-spacing:clamp(1px,.2vw,2px);line-height:1.5}
+.dlg-text{font-size:clamp(10px,1.25vw,14px);line-height:1.65}
+#endCard{padding:20px;font-size:clamp(20px,3vw,32px);text-align:center}
+#interactivePanel{overflow-y:auto;overflow-x:hidden}
+.interact-btn{max-width:100%;min-height:44px;line-height:1.5;white-space:normal}
+#viewerGate{padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center;overflow-y:auto}
+#gateMsg{width:min(88vw,720px);color:#8a8aa3;font-size:clamp(11px,1.2vw,14px);line-height:1.8;letter-spacing:clamp(1px,.25vw,3px)}
+#gateBtn{max-width:100%;min-height:52px;line-height:1.5;white-space:normal}
+#gateBtn:focus-visible,.fxbtn:focus-visible{outline:3px solid #6fe3ff;outline-offset:2px}
+html.viewer body{height:100dvh}
+html.viewer main,html.viewer #stageCol{height:100dvh}
+html.viewer #stage{width:min(100vw,calc(100dvh*16/9));height:min(56.25vw,100dvh)}
+
+/* A portrait phone benefits from the whole screen. The artwork is cropped,
+   never stretched; interactive pictures keep their own aspect ratio. */
+@media (orientation:portrait) and (max-width:760px){
+  :is(html.viewer,body.playing) #stage{width:100vw;height:100dvh;aspect-ratio:auto}
+  :is(html.viewer,body.playing) #bgCanvas,:is(html.viewer,body.playing) #bgImage{object-fit:cover;object-position:center}
+  :is(html.viewer,body.playing) #sceneUI{justify-content:flex-end;padding:24px 14px calc(56px + env(safe-area-inset-bottom))}
+  :is(html.viewer,body.playing) #picWindow{max-width:100%;margin-bottom:12px}
+  :is(html.viewer,body.playing) #storyPic{height:auto;max-height:28dvh}
+  :is(html.viewer,body.playing) #dialogWrap{width:min(100%,680px)}
+  :is(html.viewer,body.playing) #dialogInner{min-height:0;padding:14px;font-size:14px;line-height:1.75}
+  :is(html.viewer,body.playing) #titleCard{padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom))}
+  :is(html.viewer,body.playing) #titleText{font-size:clamp(20px,6vw,26px)}
+  :is(html.viewer,body.playing) #titleSub{font-size:12px}
+  :is(html.viewer,body.playing) #dialoguePanel{padding:20px 12px calc(48px + env(safe-area-inset-bottom));gap:12px}
+  :is(html.viewer,body.playing) .dlg-row{gap:10px;padding:12px}
+  :is(html.viewer,body.playing) .dlg-portrait-frame{width:56px;height:56px}
+  :is(html.viewer,body.playing) .dlg-name{font-size:11px}
+  :is(html.viewer,body.playing) .dlg-text{font-size:13px;line-height:1.65}
+  :is(html.viewer,body.playing) #interactivePanel{padding:16px 12px calc(56px + env(safe-area-inset-bottom))}
+  :is(html.viewer,body.playing) #interactiveImg{max-height:58dvh}
+  :is(html.viewer,body.playing) .interact-btn{font-size:12px}
+  :is(html.viewer,body.playing) #playHint{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);color:rgba(255,255,255,.75);font-size:12px;line-height:1.5;text-align:right;text-shadow:1px 1px 0 #000}
+  /* In the editor, PLAY uses all space left below the header. Flexbox reads
+     the real header height, so wrapped buttons never push the stage off-screen. */
+  html:not(.viewer) body.playing{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  html:not(.viewer) body.playing header{flex:0 0 auto}
+  html:not(.viewer) body.playing main{display:flex;flex:1;gap:0;min-height:0;width:100%;max-width:none;margin:0;padding:0}
+  html:not(.viewer) body.playing #stageCol{flex:1;gap:0;min-height:0}
+  html:not(.viewer) body.playing #stage{flex:1;width:100%;height:auto;min-height:0;border:0;box-shadow:none}
+  html:not(.viewer) body.playing #statusBar{flex:0 0 auto}
+  html:not(.viewer) body.playing #playHint{display:none}
+}
+@media (orientation:landscape) and (max-height:480px){
+  html.viewer #viewerGate{gap:10px}
+  html.viewer #sceneUI{padding:8px}
+  html.viewer #picWindow{margin-bottom:6px}
+  html.viewer #storyPic{height:auto;max-height:24dvh}
+  html.viewer #dialogInner{min-height:0;padding:8px 10px;font-size:12px;line-height:1.5}
+  html.viewer #titleCard{padding:6%}
+  html.viewer #titleText{margin-bottom:8px;font-size:20px}
+  html.viewer #titleSub{font-size:11px}
+  html.viewer #dialoguePanel{gap:8px;padding:8px}
+  html.viewer .dlg-row{gap:8px;padding:8px}
+  html.viewer .dlg-portrait-frame{width:44px;height:44px}
+  html.viewer .dlg-name{margin-bottom:4px;font-size:10px}
+  html.viewer .dlg-text{font-size:12px;line-height:1.45}
+  html.viewer #interactiveImg{max-height:55dvh}
+  html.viewer #interactiveButtons{gap:6px;margin-top:6px}
+  html.viewer .interact-btn{min-height:44px;padding:6px 10px;font-size:12px}
+  html.viewer #playHint{display:none!important}
+}
+
+/* The editor becomes a normal single-column page on tablets and phones. */
+@media (max-width:959px){
+  main{grid-template-columns:minmax(0,1fr);gap:14px;padding:12px}
+  #editor{max-height:none;overflow:visible}
+}
+@media (max-width:600px){
+  header{gap:6px;padding:10px}
+  h1{width:100%;margin-bottom:4px;text-align:center}
+  .hspace{display:none}
+  header .btn{flex:1 1 auto;min-height:44px;padding:10px 12px;font-size:10px}
+  header #playBtn{flex-basis:100%;font-size:12px}
+  #statusBar{font-size:12px;line-height:1.6}
+  .sec{padding:10px}
+  .sec h2{font-size:12px;line-height:1.5}
+  .btn,.fxbtn{min-height:44px;font-size:12px;line-height:1.4}
+  .lbl,.val,.chk,.note{font-size:12px}
+  #bgGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bgCard span{font-size:12px;line-height:1.4}
+  .lnum,.lid,.ltype{font-size:12px;line-height:1.5}
+  .line select{max-width:100%;min-height:44px;font-size:12px}
+  .ibtn{width:44px;height:44px;font-size:12px}
+  .line textarea,.line input[type=text]{font-size:16px;line-height:1.6}
+  .dlg-field{align-items:flex-start;flex-wrap:wrap}
+  .dlg-field label{min-width:0;font-size:12px;line-height:1.5}
+  .int-fields h3,.int-hotspot-item,.int-btn-item{font-size:12px;line-height:1.5}
+  .int-hotspot-item button,.int-btn-item button{min-width:44px;min-height:44px;font-size:12px}
+  .int-hotspot-item .hs-target,.int-btn-item .bn-target{font-size:12px}
+  .int-draw-area .no-img{font-size:12px}
+  .thumb{width:96px}
+  .tname,.tsize{font-size:12px;line-height:1.4;white-space:normal}
+  .tbtns button{min-height:36px;font-size:12px}
+  #toast{width:max-content;max-width:calc(100vw - 24px);font-size:12px;line-height:1.6;text-align:center;overflow-wrap:anywhere}
+  .modal{padding:12px}
+  .modal-box{max-height:calc(100dvh - 24px);padding:16px}
+  .modal-box h2{font-size:14px;line-height:1.5}
+  .modal-input,.modal-select{min-height:44px;font-size:16px;line-height:1.4}
+  .modal-row{align-items:stretch;flex-direction:column}
+  .modal-row label{min-width:0;font-size:12px}
+  .story-title{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+  .story-meta,.empty-msg,.login-badge{font-size:12px;line-height:1.6}
+  .story-actions .btn,.modal-actions .btn{min-height:44px;font-size:12px}
+  #confirmMsg{font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>PIXELTALE</h1>
+  <div class="hspace"></div>
+  <span class="login-badge" id="loginBadge" style="display:none">ADMIN</span>
+  <button class="btn mini purple" id="loginBtn">SIGN IN</button>
+  <button class="btn mini cyan" id="storiesBtn" style="display:none">MY STORIES</button>
+  <button class="btn mini" id="sfxBtn">SFX ON</button>
+  <button class="btn mini green" id="saveBtn">SAVE FILE</button>
+  <button class="btn mini green" id="loadBtn">LOAD FILE</button>
+  <button class="btn mini green" id="saveCloudBtn" style="display:none">SAVE CLOUD</button>
+  <button class="btn gold big" id="playBtn">&#9654; PLAY</button>
+</header>
+<main>
+  <div id="stageCol">
+    <div id="stage" class="pbox">
+      <canvas id="bgCanvas" width="320" height="180"></canvas>
+      <img id="bgImage" alt="">
+      <div id="lightFx"></div><div id="scanFx"></div>
+      <div id="transOverlay"><div id="transFade"></div><div id="transSlide"></div><div id="transIris"></div></div>
+      <div id="sceneUI"><div id="picWindow"><img id="storyPic" alt=""></div><div id="dialogWrap"><div id="dialogInner"><span id="dialogText"></span><span id="cursor" style="visibility:hidden">&#9660;</span></div></div></div>
+      <div id="titleCard"><div id="titleText"></div><div id="titleSub"></div></div>
+      <div id="dialoguePanel"><div class="dlg-row"><div class="dlg-portrait-frame" id="dlgFrameA"><img class="dlg-portrait" id="dlgPortA" alt=""></div><div class="dlg-content"><div class="dlg-name" id="dlgNameA"></div><div class="dlg-text" id="dlgTextA"></div></div></div><div class="dlg-row"><div class="dlg-portrait-frame" id="dlgFrameB"><img class="dlg-portrait" id="dlgPortB" alt=""></div><div class="dlg-content"><div class="dlg-name" id="dlgNameB"></div><div class="dlg-text" id="dlgTextB"></div></div></div></div>
+      <div id="interactivePanel"><div id="interactiveImgWrap"><img id="interactiveImg" alt=""></div><div id="interactiveButtons"></div></div>
+      <div id="endCard">&#10022; THE END &#10022;</div>
+      <div id="playHint">CLICK / SPACE = NEXT</div>
+    </div>
+    <div id="statusBar" class="pbox"><span id="statusText">BOOTING...</span><span id="progress"></span></div>
+  </div>
+  <aside id="editor" class="pbox">
+    <div class="sec"><h2>BACKGROUND</h2><div id="bgGrid"></div><div class="row"><button class="btn mini" id="bgUploadBtn">UPLOAD BG</button><label class="chk"><input type="checkbox" id="pixelChk" checked>PIXELATE</label><button class="btn mini" id="bgClearBtn" style="display:none">CLEAR</button></div></div>
+    <div class="sec"><h2>STORY LINES</h2><div id="lineList"></div><div class="row"><button class="btn gold" id="addLine">+ LINE</button><button class="btn cyan" id="addTitle">+ TITLE</button><button class="btn green" id="addDialogue">+ DIALOGUE</button><button class="btn orange" id="addInteractive">+ INTERACTIVE</button></div><div class="note">CLICK A LINE TO PREVIEW. DRAW HOTSPOTS ON INTERACTIVE IMAGES. USE SLIDE TITLES TO IDENTIFY LINES.</div></div>
+    <div class="sec"><h2>EFFECTS</h2><div class="row"><span class="lbl">SPEED</span><input type="range" id="speed" min="1" max="10" value="5" style="flex:1"><span class="val" id="speedVal">5</span></div><div class="row" id="fxRow"><button class="fxbtn on" data-fx="none">NONE</button><button class="fxbtn" data-fx="night">NIGHT</button><button class="fxbtn" data-fx="dusk">DUSK</button><button class="fxbtn" data-fx="candle">CANDLE</button><button class="fxbtn" data-fx="storm">STORM</button></div><div class="row"><label class="chk"><input type="checkbox" id="scanChk" checked>SCANLINES</label><label class="chk"><input type="checkbox" id="autoChk">AUTO-NEXT</label></div></div>
+    <div class="sec"><h2>PICTURES</h2><button class="btn mini" id="imgUploadBtn">UPLOAD IMAGES</button><div class="note">LARGE PHOTOS ARE RESIZED AND RE-COMPRESSED AUTOMATICALLY. SMALL PIXEL ART IS KEPT EXACTLY AS-IS.</div><div id="imgGrid"></div></div>
+    <div class="sec"><h2>MUSIC</h2><div class="row"><button class="btn mini" id="musicBtn">UPLOAD MP3</button><span class="note" id="musicName" style="margin:0">NO TRACK</span></div><div class="row"><span class="lbl">VOL</span><input type="range" id="vol" min="0" max="100" value="70" style="flex:1"></div></div>
+  </aside>
+</main>
+<input type="file" id="bgFileInput" accept="image/*" hidden>
+<input type="file" id="imgFileInput" accept="image/*" multiple hidden>
+<input type="file" id="musicFileInput" accept="audio/*" hidden>
+<input type="file" id="loadFileInput" accept=".json,application/json" hidden>
+<div id="toast"></div>
+<div id="viewerGate"><div id="gateMsg">LOADING STORY</div><button id="gateBtn" type="button">&#9654; BEGIN</button></div>
+<div id="blackout"></div>
+<div class="modal" id="loginModal"><div class="modal-box"><h2>SIGN IN</h2><input type="email" class="modal-input" id="loginEmail" placeholder="EMAIL"><input type="password" class="modal-input" id="loginPass" placeholder="PASSWORD"><div class="modal-actions"><button class="btn gold" id="loginSubmit">SIGN IN</button><button class="btn" id="loginCancel">CANCEL</button></div></div></div>
+<div class="modal" id="storiesModal"><div class="modal-box"><h2>MY STORIES</h2><div id="storiesList"></div><div class="modal-actions"><button class="btn" id="storiesClose">CLOSE</button><button class="btn cyan" id="storiesRefresh">REFRESH</button></div></div></div>
+<div class="modal" id="confirmModal"><div class="modal-box"><h2>CONFIRM DELETE</h2><p id="confirmMsg">ARE YOU SURE?</p><div class="modal-actions"><button class="btn red" id="confirmYes">YES, DELETE</button><button class="btn" id="confirmNo">CANCEL</button></div></div></div>
+<div class="modal" id="titleModal"><div class="modal-box"><h2>SAVE TO CLOUD</h2><input type="text" class="modal-input" id="cloudTitleInput" placeholder="STORY TITLE"><div class="modal-actions"><button class="btn gold" id="titleSubmit">SAVE</button><button class="btn cyan" id="saveAsNew" style="display:none">SAVE AS NEW COPY</button><button class="btn" id="titleCancel">CANCEL</button></div></div></div>
+<div class="modal" id="hotspotModal"><div class="modal-box"><h2 id="hsModalTitle">NEW HOTSPOT</h2><div class="modal-row"><label>LABEL</label><input type="text" class="modal-input" id="hsLabel" placeholder="HOTSPOT NAME" style="margin:0;flex:1"></div><div class="modal-row"><label>COLOR</label><input type="color" id="hsColor" value="#ffcc33"></div><div class="modal-row"><label>JUMP TO</label><select class="modal-select" id="hsTarget" style="margin:0;flex:1"></select></div><div class="modal-actions"><button class="btn gold" id="hsSave">SAVE</button><button class="btn" id="hsCancel">CANCEL</button></div></div></div>
+<div class="modal" id="btnModal"><div class="modal-box"><h2 id="btnModalTitle">ADD BUTTON</h2><div class="modal-row"><label>LABEL</label><input type="text" class="modal-input" id="bnLabel" placeholder="BUTTON TEXT" style="margin:0;flex:1"></div><div class="modal-row"><label>COLOR</label><input type="color" id="bnColor" value="#ffcc33"></div><div class="modal-row"><label>JUMP TO</label><select class="modal-select" id="bnTarget" style="margin:0;flex:1"></select></div><div class="modal-actions"><button class="btn gold" id="bnSave">SAVE</button><button class="btn" id="bnCancel">CANCEL</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="pixeltale.js" defer></script>
+</body>
+</html>

@@ -1001,7 +1001,7 @@ var stageEl=$('#stage'), bgImgEl=$('#bgImage'), bgCanvasEl=$('#bgCanvas'), bctx=
 var progressEl=$('#progress');
 var lightFx=$('#lightFx'), scanFx=$('#scanFx');
 var picWindow=$('#picWindow'), storyPic=$('#storyPic'), dialogText=$('#dialogText'), cursorEl=$('#cursor');
-var sceneUI=$('#sceneUI'), dialogWrap=$('#dialogWrap');
+var sceneUI=$('#sceneUI'), dialogWrap=$('#dialogWrap'), dialogInner=$('#dialogInner');
 var endCard=$('#endCard'), playBtn=$('#playBtn'), titleCard=$('#titleCard'), titleText=$('#titleText'), titleSub=$('#titleSub');
 var dialoguePanel=$('#dialoguePanel');
 var dlgFrameA=$('#dlgFrameA'), dlgPortA=$('#dlgPortA'), dlgNameA=$('#dlgNameA'), dlgTextA=$('#dlgTextA');
@@ -1751,12 +1751,146 @@ var dlgPhase='';
 
 function wordDelay(){return Math.max(70,780-state.speed*66);}
 
+/* Playback text is paginated against the real stage, not squeezed into it.
+   A page is measured with the active font, portraits, names, picture and
+   padding already in place, so advancing never reveals off-screen text. */
+var stdPages=[],dlgPagesA=[],dlgPagesB=[],pageIdx=0;
+var fitFrame=null,reflowFrame=null;
+function updatePlaybackStatus(){
+  var L=state.lines[lineIdx],total=0,current=0;
+  if(L&&L.type==='dialogue'){
+    var second=dlgPhase==='typingB'||(dlgPhase==='done'&&(L.charB.text||'').trim());
+    var dp=second?dlgPagesB:dlgPagesA;
+    total=dp.length;current=Math.min(pageIdx+1,total);
+  }else if(L&&L.type!=='title'&&L.type!=='interactive'){
+    total=stdPages.length;current=Math.min(pageIdx+1,total);
+  }
+  var nextLabel=typing?'REVEAL PAGE':(dlgPhase==='waitB'?'NEXT SPEAKER':(current<total?'NEXT PAGE':'NEXT LINE'));
+  $('#playHint').textContent=total>1?'PAGE '+current+' / '+total+' | '+nextLabel:'CLICK / SPACE = NEXT';
+  if(!VIEWER&&playing)$('#statusText').textContent=total>1?'PAGE '+current+' / '+total+' | TAP / SPACE = '+nextLabel:'PLAYING | TAP / SPACE = NEXT';
+}
+function stageHasRoom(el){
+  if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)return false;
+  /* scrollHeight does not include content clipped above a flex-end or
+     centered container. Check the real child bounds as well. */
+  var outer=el.getBoundingClientRect();
+  for(var i=0;i<el.children.length;i++){
+    var child=el.children[i];
+    if(getComputedStyle(child).display==='none')continue;
+    var r=child.getBoundingClientRect();
+    if(!r.width&&!r.height)continue;
+    if(r.top<outer.top-1||r.bottom>outer.bottom+1||r.left<outer.left-1||r.right>outer.right+1)return false;
+  }
+  return true;
+}
+function splitIntoPages(text,measure){
+  var clean=(text||'').trim();
+  if(!clean)return [''];
+  var remaining=clean.split(/\s+/),pages=[];
+  while(remaining.length){
+    var lo=1,hi=remaining.length,best=0;
+    while(lo<=hi){
+      var mid=Math.floor((lo+hi)/2);
+      if(measure(remaining.slice(0,mid).join(' '))){best=mid;lo=mid+1;}else hi=mid-1;
+    }
+    /* One very long word is still allowed its own page. CSS wraps it, and
+       the normal font is preserved wherever physically possible. */
+    if(!best)best=1;
+    pages.push(remaining.splice(0,best).join(' '));
+  }
+  return pages;
+}
+function paginateStandard(text){
+  dialogInner.style.fontSize='';
+  sceneUI.style.overflowX='hidden';sceneUI.style.overflowY='hidden';
+  storyPic.style.height='';
+  dialogText.textContent='';
+  if(picWindow.classList.contains('show')){
+    /* Reserve space until a newly selected portrait-oriented image loads. */
+    if(!storyPic.complete)storyPic.style.height=Math.min(200,Math.round((window.innerHeight||480)*.28))+'px';
+    var overflow=sceneUI.scrollHeight-sceneUI.clientHeight;
+    var picH=storyPic.getBoundingClientRect().height;
+    if(overflow>0&&picH>48)storyPic.style.height=Math.max(48,picH-overflow-8)+'px';
+  }
+  cursorEl.style.visibility='visible'; // reserve room for the next-page marker
+  var pages=splitIntoPages(text,function(sample){
+    dialogText.textContent=sample;
+    return stageHasRoom(sceneUI);
+  });
+  dialogText.textContent='';cursorEl.style.visibility='hidden';
+  return pages;
+}
+function paginateDialogue(text,which){
+  dialoguePanel.style.overflowX='hidden';dialoguePanel.style.overflowY='hidden';
+  dlgNameA.style.fontSize='';dlgNameB.style.fontSize='';
+  dlgTextA.style.fontSize='';dlgTextB.style.fontSize='';
+  var target=which==='A'?dlgTextA:dlgTextB;
+  var pages=splitIntoPages(text,function(sample){
+    /* The continuation dots are included in the measurement as well. */
+    target.textContent=sample+' . . .';
+    return stageHasRoom(dialoguePanel);
+  });
+  target.textContent='';
+  return pages;
+}
+function pageStartWord(pages,idx){
+  var n=0;
+  for(var i=0;i<idx&&i<pages.length;i++)n+=(pages[i]||'').trim().split(/\s+/).filter(Boolean).length;
+  return n;
+}
+function pageForWordStart(pages,start){
+  if(!pages.length)return 0;
+  var sum=0,chosen=0;
+  for(var i=0;i<pages.length;i++){
+    if(sum<=start)chosen=i;else break;
+    sum+=(pages[i]||'').trim().split(/\s+/).filter(Boolean).length;
+  }
+  return chosen;
+}
+function fitFontGroup(container,els,minPx){
+  var active=container.classList.contains('show');
+  if(!active||!els.length)return;
+  var bases=[],i;
+  for(i=0;i<els.length;i++){
+    els[i].style.fontSize='';
+    bases.push(parseFloat(getComputedStyle(els[i]).fontSize)||16);
+  }
+  container.style.overflowX='hidden';
+  if(stageHasRoom(container)){container.style.overflowY='';return;}
+  var lo=.5,hi=1,best=.5;
+  for(i=0;i<els.length;i++)lo=Math.max(lo,Math.min(1,minPx/bases[i]));
+  best=lo;
+  function apply(r){for(var j=0;j<els.length;j++)els[j].style.fontSize=(bases[j]*r).toFixed(2)+'px';}
+  for(i=0;i<8;i++){
+    var mid=(lo+hi)/2; apply(mid);
+    if(stageHasRoom(container)){best=mid;lo=mid+.025;}else hi=mid-.025;
+    if(hi<lo)break;
+  }
+  apply(best);
+  container.style.overflowY=stageHasRoom(container)?'':'auto';
+}
+function fitStageText(){
+  fitFrame=null;
+  if(!stageEl)return;
+  fitFontGroup(titleCard,[titleText,titleSub],9);
+  fitFontGroup(interactivePanel,Array.prototype.slice.call(interactiveButtons.querySelectorAll('.interact-btn')),9);
+}
+function scheduleStageFit(){if(fitFrame===null)fitFrame=requestAnimationFrame(fitStageText);}
+function schedulePlaybackReflow(){if(reflowFrame===null)reflowFrame=requestAnimationFrame(reflowPlayback);}
+function handleStageResize(){scheduleStageFit();schedulePlaybackReflow();}
+window.addEventListener('resize',handleStageResize,{passive:true});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',handleStageResize,{passive:true});
+storyPic.addEventListener('load',handleStageResize);
+interactiveImg.addEventListener('load',scheduleStageFit);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(handleStageResize).catch(function(){});
+
 function hideAll(){
   picWindow.classList.remove('show');titleCard.classList.remove('show');
   dialoguePanel.classList.remove('show');interactivePanel.classList.remove('show');
   sceneUI.style.display='';dialogWrap.style.display='';
   dialogText.textContent='';cursorEl.style.visibility='hidden';
   dlgTextA.textContent='';dlgTextB.textContent='';
+  stdPages=[];dlgPagesA=[];dlgPagesB=[];pageIdx=0;words=[];wi=0;
   interactiveButtons.innerHTML='';
   var hs=interactiveImgWrap.querySelectorAll('.hotspot');
   for(var i=0;i<hs.length;i++)hs[i].remove();
@@ -1847,6 +1981,7 @@ function setupLine(L){
     dlgNameB.textContent=L.charB.name||'';dlgNameB.style.color=L.charB.color||'#fff';
     dlgTextB.style.color=L.charB.color||'#fff';dlgTextB.textContent='';
     dialoguePanel.classList.add('show');
+    dlgPagesA=paginateDialogue(L.charA.text,'A');dlgPagesB=[];pageIdx=0;
   } else if(L.type==='title'){
     sceneUI.style.display='none';
     titleText.textContent=L.text;titleText.style.color=L.color||'#fff';
@@ -1859,22 +1994,46 @@ function setupLine(L){
     var im=getImgUrl(L.img);
     if(im){storyPic.src=im;picWindow.classList.add('show');}
     dialogText.style.color=L.color||'#fff';
+    stdPages=paginateStandard(L.text);pageIdx=0;
   }
+  scheduleStageFit();
 }
 
+function setPageWords(text){
+  var clean=(text||'').trim();
+  words=clean?clean.split(/\s+/):[];wi=0;
+}
+function beginStandardPage(){
+  dialogText.textContent='';cursorEl.style.visibility='hidden';
+  setPageWords(stdPages[pageIdx]||'');
+  typing=words.length>0;waiting=!typing;
+  clearTimeout(typeTimer);clearTimeout(autoTimer);
+  if(typing)typeTimer=setTimeout(stepStd,260);else completeStandardPage();
+  updatePlaybackStatus();
+}
+function beginDialoguePage(which){
+  var pages=which==='A'?dlgPagesA:dlgPagesB;
+  var target=which==='A'?dlgTextA:dlgTextB;
+  target.textContent='';setPageWords(pages[pageIdx]||'');
+  dlgPhase=which==='A'?'typingA':'typingB';
+  typing=words.length>0;waiting=!typing;
+  clearTimeout(typeTimer);clearTimeout(autoTimer);
+  if(typing)typeTimer=setTimeout(which==='A'?stepDlgA:stepDlgB,260);
+  else if(which==='A')completeDialogueA();else completeDialogueB();
+  updatePlaybackStatus();
+}
 function startTyping(L){
   dlgPhase='';
-  if(L.type==='title'||L.type==='interactive'){typing=false;waiting=true;return;}
+  if(L.type==='title'||L.type==='interactive'){typing=false;waiting=true;updatePlaybackStatus();return;}
   if(L.type==='dialogue'){
     var tA=(L.charA.text||'').trim(), tB=(L.charB.text||'').trim();
-    if(tA){ dlgPhase='typingA'; words=tA.split(/\s+/);wi=0;typing=true;waiting=false; clearTimeout(typeTimer); typeTimer=setTimeout(stepDlgA,260); }
-    else if(tB){ dlgPhase='typingB'; words=tB.split(/\s+/);wi=0;typing=true;waiting=false; clearTimeout(typeTimer); typeTimer=setTimeout(stepDlgB,260); }
-    else {typing=false;waiting=true;dlgPhase='done';}
+    pageIdx=0;
+    if(tA)beginDialoguePage('A');
+    else if(tB){dlgPagesB=paginateDialogue(tB,'B');beginDialoguePage('B');}
+    else {typing=false;waiting=true;dlgPhase='done';updatePlaybackStatus();}
     return;
   }
-  words=(L.text||'').trim().split(/\s+/);wi=0;typing=true;waiting=false;
-  clearTimeout(typeTimer);clearTimeout(autoTimer);
-  typeTimer=setTimeout(stepStd,260);
+  pageIdx=0;beginStandardPage();
 }
 
 function pushWord(target){
@@ -1882,34 +2041,35 @@ function pushWord(target){
   target.appendChild(s); target.appendChild(document.createTextNode(' '));
   typeClick(); wi++;
 }
-function stepStd(){ if(!playing||!typing)return; pushWord(dialogText); if(wi<words.length)typeTimer=setTimeout(stepStd,wordDelay()); else finishLine(); }
+function stepStd(){if(!playing||!typing)return;pushWord(dialogText);if(wi<words.length)typeTimer=setTimeout(stepStd,wordDelay());else completeStandardPage();}
 
-function stepDlgA(){
-  if(!playing||!typing)return;
-  pushWord(dlgTextA);
-  if(wi<words.length){typeTimer=setTimeout(stepDlgA,wordDelay());return;}
-  var L=state.lines[lineIdx];
-  var tB=(L.charB.text||'').trim();
-  if(tB){
-    dlgPhase='waitB'; typing=false; waiting=true;
-    var dots=document.createElement('span');
-    dots.className='dlg-dots'; dots.textContent=' . . .';
-    dots.style.animation='blink .85s steps(1) infinite';
-    dlgTextA.appendChild(dots);
-  } else { dlgPhase='done'; finishLine(); }
-}
-
-function stepDlgB(){
-  if(!playing||!typing)return;
-  pushWord(dlgTextB);
-  if(wi<words.length){typeTimer=setTimeout(stepDlgB,wordDelay());return;}
-  dlgPhase='done';
+function stepDlgA(){if(!playing||!typing)return;pushWord(dlgTextA);if(wi<words.length)typeTimer=setTimeout(stepDlgA,wordDelay());else completeDialogueA();}
+function stepDlgB(){if(!playing||!typing)return;pushWord(dlgTextB);if(wi<words.length)typeTimer=setTimeout(stepDlgB,wordDelay());else completeDialogueB();}
+function autoPageNext(){clearTimeout(autoTimer);if(state.autoNext)autoTimer=setTimeout(advance,2000);}
+function addDialogueDots(target){
+  if(target.querySelector('.dlg-dots'))return;
   var dots=document.createElement('span');
-  dots.className='dlg-dots'; dots.textContent=' . . .';
+  dots.className='dlg-dots';dots.textContent=' . . .';
   dots.style.animation='blink .85s steps(1) infinite';
-  dlgTextB.appendChild(dots);
-  typing=false;waiting=true;
-  if(state.autoNext)autoTimer=setTimeout(advance,2000);
+  target.appendChild(dots);
+}
+function completeStandardPage(){
+  typing=false;waiting=true;cursorEl.style.visibility='visible';clearTimeout(autoTimer);
+  if(pageIdx<stdPages.length-1)autoPageNext();else finishLine();
+  updatePlaybackStatus();
+}
+function completeDialogueA(){
+  typing=false;waiting=true;clearTimeout(autoTimer);
+  if(pageIdx<dlgPagesA.length-1){dlgPhase='typingA';autoPageNext();updatePlaybackStatus();return;}
+  var L=state.lines[lineIdx];
+  if((L.charB.text||'').trim()){dlgPhase='waitB';addDialogueDots(dlgTextA);}
+  else{dlgPhase='done';finishLine();}
+  updatePlaybackStatus();
+}
+function completeDialogueB(){
+  typing=false;waiting=true;clearTimeout(autoTimer);
+  if(pageIdx<dlgPagesB.length-1){dlgPhase='typingB';autoPageNext();updatePlaybackStatus();return;}
+  dlgPhase='done';addDialogueDots(dlgTextB);finishLine();updatePlaybackStatus();
 }
 
 function finishLine(){
@@ -1928,17 +2088,12 @@ function revealAll(){
   var L=state.lines[lineIdx];
   if(L.type==='dialogue'){
     if(dlgPhase==='typingA'){
-      dlgTextA.textContent=L.charA.text||'';
-      if((L.charB.text||'').trim()){dlgPhase='waitB';typing=false;waiting=true;}
-      else{dlgPhase='done';dlgTextB.textContent=L.charB.text||'';finishLine();}
-    } else if(dlgPhase==='typingB'){
-      dlgTextA.textContent=L.charA.text||'';
-      dlgTextB.textContent=L.charB.text||'';
-      dlgPhase='done'; finishLine();
+      dlgTextA.textContent=dlgPagesA[pageIdx]||'';wi=words.length;completeDialogueA();
+    }else if(dlgPhase==='typingB'){
+      dlgTextB.textContent=dlgPagesB[pageIdx]||'';wi=words.length;completeDialogueB();
     }
-  } else if(L.type!=='title'&&L.type!=='interactive'){
-    while(wi<words.length){var s=document.createElement('span');s.textContent=words[wi];dialogText.appendChild(s);dialogText.appendChild(document.createTextNode(' '));wi++;}
-    finishLine();
+  }else if(L.type!=='title'&&L.type!=='interactive'){
+    dialogText.textContent=stdPages[pageIdx]||'';wi=words.length;completeStandardPage();
   }
 }
 
@@ -1975,18 +2130,64 @@ function advance(){
   clearTimeout(autoTimer);
   var L=state.lines[lineIdx];
   if(L&&L.type==='interactive')return;
+  if(L&&L.type==='dialogue'&&waiting&&dlgPhase==='typingA'&&pageIdx<dlgPagesA.length-1){pageIdx++;beginDialoguePage('A');return;}
+  if(L&&L.type==='dialogue'&&waiting&&dlgPhase==='typingB'&&pageIdx<dlgPagesB.length-1){pageIdx++;beginDialoguePage('B');return;}
   if(L&&L.type==='dialogue'&&dlgPhase==='waitB'){
     var dotsA=dlgTextA.querySelector('.dlg-dots');
     if(dotsA)dotsA.remove();
-    dlgPhase='typingB';
-    words=(L.charB.text||'').trim().split(/\s+/);wi=0;typing=true;waiting=false;
-    clearTimeout(typeTimer);
-    typeTimer=setTimeout(stepDlgB,260);
+    pageIdx=0;dlgPagesB=paginateDialogue(L.charB.text,'B');beginDialoguePage('B');
     return;
   }
+  if(L&&L.type!=='dialogue'&&L.type!=='title'&&waiting&&pageIdx<stdPages.length-1){pageIdx++;beginStandardPage();return;}
   if(typing){revealAll();return;}
   if(waiting){waiting=false;cursorEl.style.visibility='hidden';nextLine();return;}
   if(ended)stopPlay();
+}
+
+/* Recalculate the current page after rotation, a picture load or font load.
+   The reader stays on the equivalent page; its full text is revealed once to
+   avoid leaving a half-typed page with the old measurements. */
+function reflowPlayback(){
+  reflowFrame=null;
+  if(!playing||showOver||transBusy)return;
+  var L=state.lines[lineIdx];
+  if(!L)return;
+  clearTimeout(typeTimer);clearTimeout(autoTimer);
+  if(L.type==='dialogue'){
+    if(dlgPhase==='typingA'){
+      var startA=pageStartWord(dlgPagesA,pageIdx);
+      dlgPagesA=paginateDialogue(L.charA.text,'A');
+      pageIdx=pageForWordStart(dlgPagesA,startA);
+      dlgTextA.textContent=dlgPagesA[pageIdx]||'';
+      setPageWords(dlgTextA.textContent);wi=words.length;completeDialogueA();
+      return;
+    }
+    var hasB=!!(L.charB.text||'').trim();
+    var startB=pageStartWord(dlgPagesB,pageIdx);
+    dlgTextB.textContent='';
+    dlgPagesA=paginateDialogue(L.charA.text,'A');
+    dlgTextA.textContent=dlgPagesA[dlgPagesA.length-1]||'';
+    if(!hasB){
+      pageIdx=Math.max(0,dlgPagesA.length-1);setPageWords(dlgTextA.textContent);wi=words.length;completeDialogueA();return;
+    }
+    if(dlgPhase==='waitB'){
+      typing=false;waiting=true;addDialogueDots(dlgTextA);return;
+    }
+    if(dlgPhase==='typingB'||dlgPhase==='done'){
+      dlgPagesB=paginateDialogue(L.charB.text,'B');
+      pageIdx=pageForWordStart(dlgPagesB,startB);
+      dlgTextB.textContent=dlgPagesB[pageIdx]||'';
+      setPageWords(dlgTextB.textContent);wi=words.length;completeDialogueB();
+    }
+    return;
+  }
+  if(L.type!=='title'&&L.type!=='interactive'){
+    var start=pageStartWord(stdPages,pageIdx);
+    stdPages=paginateStandard(L.text);
+    pageIdx=pageForWordStart(stdPages,start);
+    dialogText.textContent=stdPages[pageIdx]||'';
+    setPageWords(dialogText.textContent);wi=words.length;completeStandardPage();
+  }
 }
 
 /* Viewers get a fade to black instead of a THE END card. window.close() only
@@ -2044,6 +2245,7 @@ function stopPlay(){
   audio.pause();
   endCard.classList.remove('show');
   hideAll(); sceneUI.style.display=''; clearTrans();
+  $('#playHint').textContent='CLICK / SPACE = NEXT';refreshStatus();
 }
 playBtn.addEventListener('click',function(){if(playing)stopPlay();else startPlay();});
 stageEl.addEventListener('click',function(e){if(playing&&!transBusy&&!showOver){if(e.target.closest('.interact-btn')||e.target.closest('.hotspot'))return;advance();}});
