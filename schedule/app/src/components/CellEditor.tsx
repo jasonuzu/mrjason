@@ -37,14 +37,12 @@ const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.r
 
 export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todos, onSave }: CellEditorProps) {
   const [draft, setDraft] = useState<ScheduleEntry[]>([])
-  const [selectedTodoId, setSelectedTodoId] = useState('')
   const [error, setError] = useState('')
   const isClassBreak = period?.id.startsWith('class-break-') ?? false
 
   useEffect(() => {
     if (open) {
       setDraft(entries.map((entry) => ({ ...entry })))
-      setSelectedTodoId('')
       setError('')
     }
   }, [open, entries])
@@ -68,8 +66,8 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
     ])
   }
 
-  const addLinkedTodo = () => {
-    const todo = todos.find((item) => item.id === selectedTodoId)
+  const addLinkedTodo = (todoId: string) => {
+    const todo = todos.find((item) => item.id === todoId)
     if (!todo) return
     setDraft((current) => [
       ...current,
@@ -84,7 +82,6 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
         detail: '',
       },
     ])
-    setSelectedTodoId('')
   }
 
   const availableTodos = todos.filter((todo) => !draft.some((entry) => entry.todoId === todo.id))
@@ -203,19 +200,22 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
         <div className="linked-todo-picker">
           <div>
             <label htmlFor="existing-todo">Add an existing to-do</label>
-            <p>It will appear here with a checkbox linked to your To-dos tab.</p>
+            <p>Choose a to-do to attach it, then click Save changes.</p>
           </div>
           {todos.length ? (
             <div className="linked-todo-picker-controls">
-              <select id="existing-todo" value={selectedTodoId} onChange={(event) => setSelectedTodoId(event.target.value)}>
+              <select
+                id="existing-todo"
+                value=""
+                onChange={(event) => {
+                  if (event.target.value) addLinkedTodo(event.target.value)
+                }}
+              >
                 <option value="">Choose a to-do…</option>
                 {availableTodos.map((todo) => (
                   <option key={todo.id} value={todo.id}>{todo.text}{todo.completed ? ' (completed)' : ''}</option>
                 ))}
               </select>
-              <Button type="button" variant="outline" onClick={addLinkedTodo} disabled={!selectedTodoId} className="min-h-11 border-[#8ea2b2]">
-                <Plus /> Add to slot
-              </Button>
             </div>
           ) : (
             <p className="linked-todo-empty">Create a to-do in the To-dos tab first, then return to this time slot.</p>

@@ -8,11 +8,13 @@ A responsive, editable recreation of the Grade 6 weekly timetable, with week-spe
 - Per-week cell and period editing, reset, highlight toggle, and PNG export
 - Downloadable JSON schedule layouts with validated upload and replacement confirmation
 - Expandable 10-minute break rows with dedicated, week-specific task entries
-- Mouse and long-press touch dragging for class entries, with destination confirmation
+- Mouse and long-press touch dragging for every entry type, with destination confirmation
+- Double-click any cell or entry to open the full editor directly
 - Live red current-time line positioned within the matching period on the current school week
 - Full-column highlight and “Today” label for the current weekday on the current week
 - Week navigation with independent todos and notes
 - Existing todos can be attached to timetable slots with two-way synchronized checkboxes
+- One-click inline cell quick-add: type and press Enter to create and schedule a todo together
 - Automatic browser-local persistence via `localStorage`
 - Optional Supabase cloud sync with private email-link accounts and automatic saves
 - Per-account row-level security; signed-out use remains browser-local

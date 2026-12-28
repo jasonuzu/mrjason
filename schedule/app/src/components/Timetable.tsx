@@ -28,6 +28,7 @@ interface TimetableProps {
   onEditPeriod: (period: Period) => void
   onRequestMove: (source: CellLocation, target: CellLocation, entry: ScheduleEntry) => void
   onToggleTodo: (todoId: string) => void
+  onQuickAddTodo: (periodId: string, day: string, text: string) => void
 }
 
 interface DragData {
@@ -54,6 +55,8 @@ function EntryView({ entry, todo, onToggleTodo }: { entry: ScheduleEntry; todo?:
           className="entry-todo-checkbox"
           disabled={!todo || !onToggleTodo}
           title={todo ? undefined : 'This to-do is not available in the selected week'}
+          onPointerDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
@@ -110,27 +113,26 @@ function EntryView({ entry, todo, onToggleTodo }: { entry: ScheduleEntry; todo?:
   )
 }
 
-function DraggableEntry({ entry, source, scope, editMode, exporting, todo, onToggleTodo }: { entry: ScheduleEntry; source: CellLocation; scope: string; editMode: boolean; exporting: boolean; todo?: Todo; onToggleTodo?: (todoId: string) => void }) {
+function DraggableEntry({ entry, source, scope, exporting, todo, onToggleTodo }: { entry: ScheduleEntry; source: CellLocation; scope: string; exporting: boolean; todo?: Todo; onToggleTodo?: (todoId: string) => void }) {
   const isLesson = entry.kind === 'class' || entry.kind === 'jason'
-  const enabled = isLesson && editMode && !exporting
+  const enabled = !exporting
+  const entryLabel = isLesson ? `${entry.className} ${entry.person}` : entry.label
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${scope}-entry-${source.periodId}-${source.day}-${entry.id}`,
     data: { entry, source } satisfies DragData,
     disabled: !enabled,
   })
 
-  if (!isLesson) return <EntryView entry={entry} todo={todo} onToggleTodo={onToggleTodo} />
-
   return (
     <div
       ref={setNodeRef}
       {...(enabled ? listeners : {})}
       {...(enabled ? attributes : {})}
-      className={`lesson-draggable ${enabled ? 'lesson-draggable-enabled' : ''} ${isDragging ? 'lesson-dragging' : ''}`}
-      aria-label={enabled ? `Move ${entry.className} ${entry.person} from ${source.day} ${source.periodId}` : undefined}
-      title={enabled ? 'Hold and drag to move this class' : undefined}
+      className={`entry-draggable ${isLesson ? 'lesson-draggable' : ''} ${enabled ? 'entry-draggable-enabled lesson-draggable-enabled' : ''} ${isDragging ? 'lesson-dragging' : ''}`}
+      aria-label={enabled ? `Move ${entryLabel} from ${source.day} ${source.periodId}` : undefined}
+      title={enabled ? 'Hold and drag to move this entry' : undefined}
     >
-      <EntryView entry={entry} />
+      <EntryView entry={entry} todo={todo} onToggleTodo={onToggleTodo} />
     </div>
   )
 }
@@ -147,21 +149,31 @@ interface CellContentProps {
   scope: string
   onEdit: () => void
   onToggleTodo: (todoId: string) => void
+  onQuickAddTodo: (periodId: string, day: string, text: string) => void
   allDay?: boolean
 }
 
-function CellContent({ entries, todos, editMode, exporting, highlightJason, label, periodId, day, scope, onEdit, onToggleTodo, allDay = false }: CellContentProps) {
+function CellContent({ entries, todos, editMode, exporting, highlightJason, label, periodId, day, scope, onEdit, onToggleTodo, onQuickAddTodo, allDay = false }: CellContentProps) {
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [quickAddText, setQuickAddText] = useState('')
   const highlighted = highlightJason && entries.some((entry) => entry.kind === 'jason')
   const { isOver, setNodeRef } = useDroppable({
     id: `${scope}-cell-${periodId}-${day}`,
     data: { periodId, day } satisfies CellLocation,
-    disabled: !editMode || allDay,
+    disabled: exporting,
   })
 
   return (
     <div
       ref={setNodeRef}
       className={`schedule-cell ${editMode ? 'schedule-cell-editable' : ''} ${highlighted ? 'cell-jason' : ''} ${allDay ? 'all-day-cell' : ''} ${isOver ? 'cell-drop-target' : ''}`}
+      onDoubleClick={(event) => {
+        if ((event.target as HTMLElement).closest('.entry-todo-checkbox')) return
+        event.preventDefault()
+        setQuickAddText('')
+        setQuickAddOpen(false)
+        onEdit()
+      }}
     >
       <span className={`cell-entries ${allDay ? 'items-center text-center' : ''}`}>
         {entries.map((entry) => (
@@ -170,18 +182,60 @@ function CellContent({ entries, todos, editMode, exporting, highlightJason, labe
             entry={entry}
             source={{ periodId, day }}
             scope={scope}
-            editMode={editMode}
             exporting={exporting}
             todo={entry.todoId ? todos.find((todo) => todo.id === entry.todoId) : undefined}
             onToggleTodo={onToggleTodo}
           />
         ))}
       </span>
-      {editMode && (
-        <button type="button" onClick={onEdit} className="cell-edit-trigger" aria-label={`Edit ${label}`}>
-          {!exporting && entries.length === 0 && <Plus className="empty-cell-plus" aria-hidden="true" />}
+      {!exporting && !quickAddOpen && (
+        <button
+          type="button"
+          className="cell-quick-add-trigger"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label={`Add a to-do to ${label}`}
+          title="Click to add a to-do"
+        >
+          {entries.length === 0 && <Plus className="empty-cell-plus" aria-hidden="true" />}
+        </button>
+      )}
+      {editMode && !quickAddOpen && (
+        <button type="button" onClick={onEdit} className="cell-edit-trigger" aria-label={`Edit ${label}`} title="Open the full cell editor">
           {!exporting && <Pencil className="cell-edit-icon" aria-hidden="true" />}
         </button>
+      )}
+      {quickAddOpen && (
+        <form
+          className="cell-quick-add-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const value = quickAddText.trim()
+            if (!value) return
+            onQuickAddTodo(periodId, day, value)
+            setQuickAddText('')
+            setQuickAddOpen(false)
+          }}
+        >
+          <input
+            autoFocus
+            value={quickAddText}
+            maxLength={240}
+            aria-label={`New to-do for ${label}`}
+            placeholder="Type a to-do…"
+            onChange={(event) => setQuickAddText(event.target.value)}
+            onBlur={() => {
+              setQuickAddText('')
+              setQuickAddOpen(false)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setQuickAddText('')
+                setQuickAddOpen(false)
+              }
+            }}
+          />
+          <span>Enter to save · Esc to cancel</span>
+        </form>
       )}
     </div>
   )
@@ -237,7 +291,7 @@ function resolvePeriods(overrides: WeekData['periodOverrides'], includeBreaks: b
   })
 }
 
-export function Timetable({ week, todos, editMode, highlightJason, exporting, selectedDay, isCurrentWeek, onSelectedDay, onEditCell, onEditPeriod, onRequestMove, onToggleTodo }: TimetableProps) {
+export function Timetable({ week, todos, editMode, highlightJason, exporting, selectedDay, isCurrentWeek, onSelectedDay, onEditCell, onEditPeriod, onRequestMove, onToggleTodo, onQuickAddTodo }: TimetableProps) {
   const [showBreaks, setShowBreaks] = useState(false)
   const periods = useMemo(() => resolvePeriods(week.periodOverrides, showBreaks), [showBreaks, week.periodOverrides])
   const timePeriods = useMemo(() => resolvePeriods(week.periodOverrides, true), [week.periodOverrides])
@@ -337,6 +391,7 @@ export function Timetable({ week, todos, editMode, highlightJason, exporting, se
       scope={scope}
       onEdit={() => onEditCell(period.id, day)}
       onToggleTodo={onToggleTodo}
+      onQuickAddTodo={onQuickAddTodo}
       allDay={allDay}
     />
   )

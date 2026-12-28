@@ -582,19 +582,20 @@
   align-items: stretch;
   justify-content: center;
   gap: 5px;
+  pointer-events: none;
 }
 
-.schedule-cell-editable .cell-entries {
-  pointer-events: none;
+.entry-todo {
+  pointer-events: auto;
 }
 
 .schedule-cell-editable .entry-todo {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   pointer-events: auto;
 }
 
-.cell-edit-trigger {
+.cell-quick-add-trigger {
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -606,10 +607,97 @@
   padding: 0;
   border: 0;
   background: transparent;
+  cursor: text;
+}
+
+.cell-quick-add-trigger:hover {
+  background: rgb(237 244 246 / 55%);
+}
+
+.cell-quick-add-trigger:focus-visible {
+  outline: 2px solid #5b8a68;
+  outline-offset: -3px;
+}
+
+.cell-edit-trigger {
+  position: absolute;
+  z-index: 5;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgb(251 253 252 / 82%);
+}
+
+.cell-edit-trigger:hover {
+  border-color: #b9c6d2;
+  background: #edf4f6;
 }
 
 .cell-edit-trigger:focus-visible {
-  outline-offset: -3px;
+  outline: 2px solid #5b8a68;
+  outline-offset: 1px;
+}
+
+.cell-quick-add-form {
+  position: absolute;
+  z-index: 6;
+  inset: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px;
+  border: 1px solid #6e9b79;
+  border-radius: 8px;
+  background: #fbfdfc;
+  box-shadow: 0 4px 14px rgb(31 61 40 / 14%);
+}
+
+.cell-quick-add-form input {
+  width: 100%;
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid #9eb2a4;
+  border-radius: 5px;
+  background: #fbfdfc;
+  color: #243746;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.cell-quick-add-form input:focus-visible {
+  outline: 2px solid #91b69a;
+  outline-offset: 1px;
+}
+
+.cell-quick-add-form > span {
+  color: #5c6c62;
+  font-size: 0.625rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.entry-draggable {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+}
+
+.entry-draggable-enabled {
+  cursor: grab;
+  touch-action: none;
+}
+
+.entry-draggable-enabled:active {
+  cursor: grabbing;
 }
 
 .lesson-draggable {
@@ -1421,6 +1509,11 @@ a {
     width: 44px;
     height: 44px;
     flex-basis: 44px;
+  }
+
+  .cell-edit-trigger {
+    width: 44px;
+    height: 44px;
   }
 }
 

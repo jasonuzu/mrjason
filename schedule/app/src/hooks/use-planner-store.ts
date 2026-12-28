@@ -209,6 +209,39 @@ export function usePlannerStore(userId: string | null) {
     }))
   }
 
+  const addTodoToCell = (weekKey: string, periodId: string, day: string, text: string) => {
+    const value = text.trim()
+    if (!value) return
+    const todo: Todo = { id: makeId(), text: value, completed: false, createdAt: new Date().toISOString() }
+    const entry: ScheduleEntry = {
+      id: makeId(),
+      kind: 'todo',
+      todoId: todo.id,
+      className: '',
+      person: '',
+      room: '',
+      label: value,
+      detail: '',
+    }
+    setStore((current) => {
+      const week = current.weeks[weekKey] ?? EMPTY_WEEK_DATA
+      return {
+        ...current,
+        weeks: {
+          ...current.weeks,
+          [weekKey]: {
+            ...week,
+            cells: {
+              ...week.cells,
+              [cellKey(periodId, day)]: [...getCellEntries(week, periodId, day), entry],
+            },
+          },
+        },
+        todos: { ...current.todos, [weekKey]: [todo, ...(current.todos[weekKey] ?? [])] },
+      }
+    })
+  }
+
   const toggleTodo = (weekKey: string, todoId: string) => {
     setStore((current) => ({
       ...current,
@@ -290,6 +323,7 @@ export function usePlannerStore(userId: string | null) {
     replaceWeek,
     resetWeek,
     addTodo,
+    addTodoToCell,
     toggleTodo,
     deleteTodo,
     addNote,

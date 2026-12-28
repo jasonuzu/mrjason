@@ -11,8 +11,7 @@ import {
   FileDown,
   HardDrive,
   Highlighter,
-  LockKeyhole,
-  PencilLine,
+   PencilLine,
   RotateCcw,
   Upload,
 } from 'lucide-react'
@@ -247,15 +246,15 @@ export default function App() {
                 <span>Reset</span>
               </Button>
               <span className={`mode-badge ${editMode ? 'mode-editing' : ''}`}>
-                {editMode ? <PencilLine /> : <LockKeyhole />}
-                {editMode ? 'Editing' : 'Read-only'}
+                <PencilLine />
+                {editMode ? 'Full editing' : 'Quick edit'}
               </span>
           </div>
         )}
 
         {activeTab === 'timetable' && (
           <div className="header-secondary">
-            <p>Click a cell to edit it, or hold and drag a class to move it to another slot.</p>
+            <p>Click a cell to add a to-do. Double-click for the full editor, or hold and drag any entry to move it.</p>
             <button type="button" aria-pressed={highlightJason} onClick={() => setHighlightJason((current) => !current)} className={`highlight-toggle ${highlightJason ? 'highlight-active' : ''}`}>
               <Highlighter aria-hidden="true" /> Jason’s classes highlighted
             </button>
@@ -308,6 +307,10 @@ export default function App() {
                 onEditPeriod={setEditingPeriod}
                 onRequestMove={(source, target, entry) => setPendingMove({ source, target, entry })}
                 onToggleTodo={(todoId) => planner.toggleTodo(weekKey, todoId)}
+                onQuickAddTodo={(periodId, day, text) => {
+                  planner.addTodoToCell(weekKey, periodId, day, text)
+                  toast.success('To-do added to the timetable')
+                }}
               />
             </div>
           </div>
@@ -369,9 +372,11 @@ export default function App() {
           {pendingMove && (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle>Move this class?</AlertDialogTitle>
+                <AlertDialogTitle>Move this entry?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Confirm the new timetable slot for {pendingMove.entry.className} · {pendingMove.entry.person} · {pendingMove.entry.room}.
+                  Confirm the new timetable slot for {pendingMove.entry.kind === 'class' || pendingMove.entry.kind === 'jason'
+                    ? `${pendingMove.entry.className} · ${pendingMove.entry.person} · ${pendingMove.entry.room}`
+                    : pendingMove.entry.label}.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <div className="move-confirmation">
@@ -401,10 +406,10 @@ export default function App() {
                       pendingMove.entry.id,
                     )
                     setPendingMove(null)
-                    toast.success('Class moved to its new slot')
+                    toast.success('Entry moved to its new slot')
                   }}
                 >
-                  Move class
+                  Move entry
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>
