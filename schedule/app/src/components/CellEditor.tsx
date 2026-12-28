@@ -102,10 +102,10 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto border-[#cbd5df] bg-[#fbfdfc] p-5 sm:p-6">
+      <DialogContent className="cell-editor-dialog max-h-[85dvh] max-w-2xl overflow-y-auto border-[#cbd5df] bg-[#fbfdfc] p-5 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold text-[#172333]">Edit {dayLabel}</DialogTitle>
-          <DialogDescription className="text-[#536274]">
+          <DialogDescription className="cell-editor-description text-[#536274]">
             {period?.name} · {period?.time}. {isClassBreak
               ? 'Add tasks or notes to this 10-minute break.'
               : 'Add lessons, duties, or notices to this cell.'}
@@ -114,7 +114,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
 
         <div className="mt-2">
           {draft.length === 0 && (
-            <div className="border border-dashed border-[#b9c6d2] px-4 py-8 text-center text-sm text-[#5f6e7e]">
+            <div className="cell-editor-empty border border-dashed border-[#b9c6d2] px-4 py-8 text-center text-sm text-[#5f6e7e]">
               {isClassBreak ? 'This break is empty. Add a task below.' : 'This cell is empty. Add an entry below.'}
             </div>
           )}
@@ -124,7 +124,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
             const isLinkedTodo = entry.kind === 'todo'
             const linkedTodo = isLinkedTodo ? todos.find((todo) => todo.id === entry.todoId) : undefined
             return (
-              <section key={entry.id} className="border-b border-[#d8e0e6] py-5 first:pt-1 last:border-b-0" aria-label={`Entry ${index + 1}`}>
+              <section key={entry.id} className="cell-editor-entry border-b border-[#d8e0e6] py-5 first:pt-1 last:border-b-0" aria-label={`Entry ${index + 1}`}>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   {isLinkedTodo ? (
                     <span className="linked-todo-kind"><ListTodo aria-hidden="true" /> Linked to-do</span>
@@ -162,7 +162,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
                     <span>{linkedTodo?.completed ? 'Completed' : 'Open'} · Completion stays synchronized with the To-dos tab.</span>
                   </div>
                 ) : isLesson ? (
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="cell-editor-lesson-fields grid gap-3 sm:grid-cols-3">
                     <div>
                       <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#536274]" htmlFor={`class-${entry.id}`}>Class</label>
                       <Input id={`class-${entry.id}`} value={entry.className} onChange={(event) => updateEntry(entry.id, { className: event.target.value })} placeholder="6B4" className="h-11 border-[#b9c6d2] bg-white" />
@@ -226,7 +226,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
           <Plus className="mr-2 h-4 w-4" /> {isClassBreak ? 'Add task' : 'Add entry'}
         </Button>
 
-        <DialogFooter className="mt-5 gap-2 sm:gap-2">
+        <DialogFooter className="cell-editor-footer mt-5 gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="min-h-11 border-[#b9c6d2]">Cancel</Button>
           <Button type="button" onClick={save} className="min-h-11 bg-[#216b36] text-white hover:bg-[#19552b]">Save changes</Button>
         </DialogFooter>

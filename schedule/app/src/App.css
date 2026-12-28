@@ -1504,6 +1504,98 @@ a {
   transition: transform 140ms ease-out, opacity 140ms ease-out;
 }
 
+@media (max-width: 639px) {
+  .cell-editor-dialog {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    max-height: 72dvh;
+    gap: 10px;
+    padding: 14px;
+    overflow-x: hidden;
+    border-radius: 12px;
+  }
+
+  .cell-editor-dialog [data-slot='dialog-title'] {
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  .cell-editor-description {
+    max-width: 38ch;
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .cell-editor-empty {
+    padding: 14px 10px;
+    font-size: 0.75rem;
+  }
+
+  .cell-editor-entry {
+    padding: 12px 0;
+  }
+
+  .cell-editor-entry > div:first-child {
+    margin-bottom: 8px;
+  }
+
+  .cell-editor-lesson-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .cell-editor-lesson-fields label {
+    font-size: 0.625rem;
+    letter-spacing: 0.02em;
+  }
+
+  .cell-editor-lesson-fields input {
+    min-width: 0;
+    padding-right: 6px;
+    padding-left: 6px;
+    font-size: 0.75rem;
+  }
+
+  .cell-editor-dialog .linked-todo-picker {
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px;
+  }
+
+  .cell-editor-dialog .linked-todo-picker p {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .cell-editor-dialog .linked-todo-empty {
+    padding: 8px;
+  }
+
+  .cell-editor-dialog .linked-todo-editor-item {
+    padding: 10px;
+  }
+
+  .cell-editor-footer {
+    position: sticky;
+    bottom: -14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 0 14px;
+    border-top: 1px solid #d8e0e6;
+    background: #fbfdfc;
+  }
+
+  .cell-editor-footer button {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+}
+
 @media (max-width: 1099px) {
   .entry-todo-checkbox {
     width: 44px;
