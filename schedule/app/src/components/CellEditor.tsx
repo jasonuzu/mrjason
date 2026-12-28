@@ -102,7 +102,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="cell-editor-dialog max-h-[85dvh] max-w-2xl overflow-y-auto border-[#cbd5df] bg-[#fbfdfc] p-5 sm:p-6">
+      <DialogContent className="cell-editor-dialog max-h-[85dvh] max-w-2xl overflow-hidden border-[#cbd5df] bg-[#fbfdfc] p-5 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold text-[#172333]">Edit {dayLabel}</DialogTitle>
           <DialogDescription className="cell-editor-description text-[#536274]">
@@ -112,6 +112,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
           </DialogDescription>
         </DialogHeader>
 
+        <div className="cell-editor-body">
         <div className="mt-2">
           {draft.length === 0 && (
             <div className="cell-editor-empty border border-dashed border-[#b9c6d2] px-4 py-8 text-center text-sm text-[#5f6e7e]">
@@ -225,6 +226,7 @@ export function CellEditor({ open, onOpenChange, period, dayLabel, entries, todo
         <Button type="button" variant="outline" onClick={addEntry} className="mt-4 min-h-11 w-full border-dashed border-[#8ea2b2] bg-transparent text-[#29475d] hover:bg-[#edf4f6]">
           <Plus className="mr-2 h-4 w-4" /> {isClassBreak ? 'Add task' : 'Add entry'}
         </Button>
+        </div>
 
         <DialogFooter className="cell-editor-footer mt-5 gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="min-h-11 border-[#b9c6d2]">Cancel</Button>

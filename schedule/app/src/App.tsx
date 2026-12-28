@@ -303,7 +303,10 @@ export default function App() {
                 selectedDay={selectedDay}
                 isCurrentWeek={weekKey === currentWeekKey}
                 onSelectedDay={setSelectedDay}
-                onEditCell={(periodId, day) => setEditingCell({ periodId, day })}
+                onEditCell={(periodId, day) => {
+                  toast.dismiss()
+                  setEditingCell({ periodId, day })
+                }}
                 onEditPeriod={setEditingPeriod}
                 onRequestMove={(source, target, entry) => setPendingMove({ source, target, entry })}
                 onToggleTodo={(todoId) => planner.toggleTodo(weekKey, todoId)}
